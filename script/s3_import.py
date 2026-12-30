@@ -11,6 +11,7 @@ import typing
 import typer
 
 from .plan import get_plan_resources, resource_regex, run_command_as_process
+from .terraform_interrupt import run_terraform
 
 resource_type_priority_list = [
     "aws_s3_bucket",
@@ -67,7 +68,7 @@ def build_bucket_map(
         if "aws_s3_bucket.this_bucket" in resource_name:
             bucket_key = get_bucket_key(resource_name=resource_name)
             bucket_map[bucket_key] = {
-                "bucket_name": bucket_name or bucket_key,
+                "bucket_name": bucket_name or bucket_key.replace("_", "-"),
                 "resource_list": [],
             }
     return bucket_map
@@ -100,7 +101,7 @@ def import_one_resource(
         bucket_name = f"{bucket_name},private"
     cmd = f"terraform import{var_file} {resource_name} {bucket_name}"
     try:
-        run_command_as_process(cmd, cwd=rel_path)
+        run_terraform(run_command_as_process, cmd, cwd=rel_path)
     except RuntimeError as e:
         print(f"Could not import {resource_name}:\n{e}")
 

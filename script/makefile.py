@@ -3,19 +3,34 @@
 import json
 import os
 import typing
+from pathlib import Path
 
 import jinja2
+import stack_layout
 import typer
 
 jinja_loader = jinja2.FileSystemLoader(searchpath=".")
 jinja_env = jinja2.Environment(loader=jinja_loader)
 
 
-def profile(app_data: dict[str, typing.Any]):
-    return f"AWS_PROFILE=$${app_data['aws_profile']} GITHUB_TOKEN=$$GITHUB_TOKEN_{app_data['github_profile']}"
+def profile(app_data: dict[str, typing.Any]) -> str:
+    aws_profile = f"$${app_data['aws_profile']}"
+    github_token = f"$$GITHUB_TOKEN_{app_data['github_profile']}"
+    return f"env -u TF_WORKSPACE AWS_PROFILE={aws_profile} GITHUB_TOKEN={github_token}"
+
+
+def profile_groups(
+    app_dirs: dict[str, dict[str, typing.Any]],
+) -> list[tuple[str, list[str]]]:
+    """Group the stack paths that can share one init invocation."""
+    groups: dict[str, list[str]] = {}
+    for app_data in app_dirs.values():
+        groups.setdefault(profile(app_data), []).append(app_data["path"])
+    return list(groups.items())
 
 
 jinja_env.filters["profile"] = profile
+jinja_env.filters["profile_groups"] = profile_groups
 
 
 def get_child_dirs(rel_path: str) -> list[str]:
@@ -39,9 +54,12 @@ def get_app_dir_conf(
     app_conf = dir_data.get("app", {})
     skip_dirs = dir_data.get("skip_plan", [])
     for app_dir in get_child_dirs(os.path.join(tf_root, prov_dir)):
+        stack_path = os.path.join(tf_root, prov_dir, app_dir)
+        if not stack_layout.is_stack_dir(Path(stack_path)):
+            continue
         app_data = app_conf.get(app_dir, {})
         curr_dir_data = {
-            "path": os.path.join(tf_root, prov_dir, app_dir),
+            "path": stack_path,
             "aws_profile": f"AWS_PROFILE_{dir_data['aws_profile']}",
             "github_profile": dir_data["github_profile"],
             "skip_plan": app_dir in skip_dirs,
@@ -60,7 +78,9 @@ def get_mod_dirs(
     all_mod_dirs: list[str],
 ) -> None:
     """Recursively search for module directories"""
-    if any(curr_dir.endswith(postfix) for postfix in module_ignore_postfixes):
+    if curr_dir == ".terraform" or any(
+        curr_dir.endswith(postfix) for postfix in module_ignore_postfixes
+    ):
         return
     rel_dir = os.path.join(parent_dir, curr_dir)
     if not rel_dir.endswith(".."):

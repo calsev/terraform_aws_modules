@@ -4,5 +4,5 @@ black~=26.5.1
 flake8~=7.3.0
 isort~=8.0.1
 pyright~=1.1.411
-python-hcl2~=8.1.2
+python-hcl2~=8.3.0
 s3path~=0.6.5

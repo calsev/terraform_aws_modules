@@ -34,7 +34,7 @@ Pygments==2.20.0
 pyparsing==3.3.2
 pyright==1.1.411
 python-dateutil==2.9.0.post0
-python-hcl2==8.1.2
+python-hcl2==8.3.0
 pytokens==0.4.1
 regex==2026.7.19
 rich==15.0.0

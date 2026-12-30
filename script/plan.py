@@ -5,6 +5,8 @@ import shlex
 import subprocess
 import typing
 
+from .terraform_interrupt import run_terraform
+
 
 def resource_regex(resource_type: str) -> re.Pattern[typing.Any]:
     return re.compile(rf"(?:^|[\s\.]){resource_type}[\.\[]")
@@ -101,7 +103,7 @@ def process_plan_line(
 ) -> None:
     line = line.strip()
     for change_type in resources:
-        if line.endswith(change_type):
+        if line.endswith(change_type) and "deposed object" not in line:
             process_change_type(
                 line,
                 change_type,
@@ -118,10 +120,10 @@ def get_plan_resources(
     resource_ignore_list: list[str],
 ) -> tuple[dict[str, list[str]], str]:
     print("Fetching current plan ...")
-    var_file = f"--var-file {var_file}.tfvars" if var_file else ""
-    result = run_command_as_process(
-        f"terraform plan{var_file} -out plan.tfplan -no-color", cwd=rel_path
-    )
+    args = ["terraform", "plan", "-lock=false", "-out", "plan.tfplan", "-no-color"]
+    if var_file:
+        args.extend(["--var-file", f"{var_file}.tfvars"])
+    result = run_terraform(run_command_as_process, args, cwd=rel_path)
     change_to_resource_list: dict[str, list[str]] = {
         "created": [],
         "destroyed": [],

@@ -13,6 +13,7 @@ import typer
 from InquirerPy.inquirer import confirm, rawlist  # type: ignore
 
 from .plan import get_plan_resources, resource_regex, run_command_as_process
+from .terraform_interrupt import run_terraform
 
 resource_type_ignore_list = [
     "local_file",
@@ -140,7 +141,8 @@ def prompt_user(
 def move_resource(
     rel_path: str, resource_to_destroy: str, resource_to_create: str
 ) -> None:
-    run_command_as_process(
+    run_terraform(
+        run_command_as_process,
         ["terraform", "state", "mv", resource_to_destroy, resource_to_create],
         cwd=rel_path,
     )
