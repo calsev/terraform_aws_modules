@@ -1,0 +1,15 @@
+{{ name.map() }}
+
+locals {
+  l0_map = {
+    for k, v in var.queue_map : k => v
+  }
+  lx_map = {
+    for k, v in local.l0_map : k => merge(v, module.name_map.data[k])
+  }
+  output_data = {
+    for k, v in local.lx_map : k => merge(v, {
+      batch_job_queue_arn = aws_batch_job_queue.this_job_queue[k].arn
+    })
+  }
+}

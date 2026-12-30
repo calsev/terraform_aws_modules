@@ -1,0 +1,113 @@
+{{ monitor.data() }}
+
+{{ name.var(append="schedule") }}
+
+{{ iam.role_var() }}
+
+variable "schedule_map" {
+  type = map(object({
+    action_after_completion      = optional(string)
+    dead_letter_queue_enabled    = optional(bool)
+    description                  = optional(string)
+    end_date                     = optional(string)
+    flexible_window_minutes      = optional(number)
+    group_name                   = optional(string)
+    input                        = optional(string)
+    is_enabled                   = optional(bool)
+    {{ name.var_item() }}
+    retry_attempts               = optional(number)
+    retry_max_event_age_seconds  = optional(number)
+    {{ iam.role_var_item() }}
+    schedule_expression          = optional(string)
+    schedule_timezone            = optional(string)
+    start_date                   = optional(string)
+    target_arn                   = optional(string)
+  }))
+}
+
+variable "schedule_action_after_completion_default" {
+  type        = string
+  default     = "NONE"
+  description = "DELETE removes a one-time at() schedule after it runs"
+  validation {
+    condition     = contains(["DELETE", "NONE"], var.schedule_action_after_completion_default)
+    error_message = "Must be DELETE or NONE"
+  }
+}
+
+variable "schedule_dead_letter_queue_enabled_default" {
+  type    = bool
+  default = true
+}
+
+variable "schedule_description_default" {
+  type    = string
+  default = null
+}
+
+variable "schedule_end_date_default" {
+  type        = string
+  default     = null
+  description = "UTC, RFC 3339 (2030-01-01T00:00:00Z)"
+}
+
+variable "schedule_expression_default" {
+  type        = string
+  default     = null
+  description = "at(yyyy-mm-ddThh:mm:ss), rate(value unit) or cron(fields); one is required"
+}
+
+variable "schedule_flexible_window_minutes_default" {
+  type        = number
+  default     = null
+  description = "If set, Scheduler may invoke the target up to this many minutes after the scheduled time (1-1440); null invokes it on time"
+}
+
+variable "schedule_group_name_default" {
+  type        = string
+  default     = "default"
+  description = "A group from event/schedule/group, or the account's default group"
+}
+
+variable "schedule_input_default" {
+  type        = string
+  default     = null
+  description = "The JSON text the target receives. For a universal target (arn:aws:scheduler:::aws-sdk:<service>:<action>), the API request"
+}
+
+variable "schedule_is_enabled_default" {
+  type    = bool
+  default = true
+}
+
+variable "schedule_retry_attempts_default" {
+  type        = number
+  default     = null
+  description = "Retries of a failed invocation (0-185); null keeps Scheduler's default (185 within 24 hours)"
+}
+
+variable "schedule_retry_max_event_age_seconds_default" {
+  type        = number
+  default     = 86400
+  description = "How long Scheduler keeps retrying (60-86400). Used only with retry attempts"
+}
+
+variable "schedule_start_date_default" {
+  type        = string
+  default     = null
+  description = "UTC, RFC 3339 (2030-01-01T00:00:00Z)"
+}
+
+variable "schedule_target_arn_default" {
+  type        = string
+  default     = null
+  description = "A templated target (Lambda, SQS, SNS, Step Functions, CodePipeline ...) or a universal target arn:aws:scheduler:::aws-sdk:<service>:<action>"
+}
+
+variable "schedule_timezone_default" {
+  type        = string
+  default     = "UTC"
+  description = "The IANA time zone that cron and at() expressions use (America/New_York)"
+}
+
+{{ std.map() }}

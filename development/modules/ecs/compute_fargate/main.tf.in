@@ -29,7 +29,7 @@ resource "aws_ecs_cluster" "this_ecs_cluster" {
   }
   setting {
     name  = "containerInsights"
-    value = "enabled"
+    value = startswith(var.std_map.env, "pr") ? "enabled" : "disabled"
   }
   tags = each.value.tags
 }

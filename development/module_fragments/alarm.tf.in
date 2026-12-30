@@ -2,7 +2,9 @@
 {% macro var_item() -%}
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)
@@ -19,7 +21,9 @@
 {% macro var_default_type() -%}
   type = map(object({
     alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
     alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
     alarm_name                          = string # Human-friendly name
     alert_level                         = optional(string)
     metric_name                         = optional(string)
@@ -33,10 +37,10 @@
   }))
 {%- endmacro %}
 
-{% macro map(map, def_map) -%}
+{% macro map(map, def_map, map_scope="var") -%}
 module "alarm_map" {
   source              = "{{ module_up }}/cw/alarm_map"
-  alarm_map           = var.{{ map }}
+  alarm_map           = {{ map_scope }}.{{ map }}
   alarm_map_default   = var.{{ def_map }}
   alert_level_default = var.alert_level_default
   monitor_data        = var.monitor_data
@@ -44,10 +48,10 @@ module "alarm_map" {
 }
 {%- endmacro %}
 
-{% macro create(dimension, dim_val="v.name_effective", condition=None) -%}
+{% macro create(dimension, dim_val="v.name_effective", condition=None, alarm_map="v.alarm_map") -%}
   create_alarm_1_list = flatten([
     for k, v in local.lx_map : [
-      for k_alarm, v_alarm in v.alarm_map : merge(v, v_alarm, {
+      for k_alarm, v_alarm in {{ alarm_map }} : merge(v, v_alarm, {
         metric_dimension_map = {
           {{ dimension }} = {{ dim_val }}
         }

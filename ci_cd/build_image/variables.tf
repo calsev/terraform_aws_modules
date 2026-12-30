@@ -61,6 +61,7 @@ variable "repo_map" {
   type = map(object({
     code_star_connection_key        = optional(string)
     build_environment_size          = optional(string)       # e.g. small, medium, large
+    export_deploy_digest            = optional(bool, false)  # Use this module's manifest spec, not the commit's: see image_manifest_deploy.yml
     image_build_arch_list           = optional(list(string)) # Keep both arches unless one cannot work; see build_image_build_arch_list_default
     image_ecr_repo_key              = optional(string)
     image_environment_key_arch      = optional(string)

@@ -2,8 +2,8 @@ terraform {
   required_providers {
     aws = { # tflint-ignore: terraform_unused_required_providers
       source  = "hashicorp/aws"
-      version = ">= 5.0"
+      version = ">= 6.20"
     }
   }
-  required_version = ">= 1.4" # terraform_data
+  required_version = ">= 1.4"
 }

@@ -21,14 +21,28 @@ locals {
     for k, v in local.l0_map : k => {
       iam_policy_doc = local.l1_map[k].iam_policy_json == null ? null : jsondecode(local.l1_map[k].iam_policy_json)
       lifecycle_rule_map = merge(
+        # Give the serving tags priority over both tag-count and catch-all rules. Each current
+        # or removed service leaves at most one tag per environment, far fewer than 1000.
+        v.protect_deployed_images ? {
+          deployed = {
+            rulePriority = 1
+            selection = {
+              tagStatus      = "tagged"
+              tagPatternList = ["deployed-*"]
+              countType      = "imageCountMoreThan"
+              countNumber    = 1000
+            }
+            action = { type = "expire" }
+          }
+        } : {},
         {
           for k_rule, v_rule in local.l1_map[k].lifecycle_rule_map : k_rule => merge(v_rule, {
-            rulePriority = tonumber(k_rule)
+            rulePriority = tonumber(k_rule) + (v.protect_deployed_images ? 1 : 0)
           })
         },
         {
           for k_tag, v_tag in local.l1_map[k].lifecycle_tag_map : k_tag => {
-            rulePriority = tonumber(k_tag)
+            rulePriority = tonumber(k_tag) + (v.protect_deployed_images ? 1 : 0)
             selection = {
               countNumber    = v_tag.tag_max_count == null ? v.lifecycle_tag_max_count_default == null ? var.repo_lifecycle_tag_max_count_default : v.lifecycle_tag_max_count_default : v_tag.tag_max_count
               countType      = "imageCountMoreThan"

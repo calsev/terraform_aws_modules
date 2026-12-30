@@ -1,8 +1,11 @@
+{{ alarm.map(map="cluster_map", def_map="cluster_alarm_map_default") }}
+
 {{ name.map() }}
 
 {{ vpc.map(az=False, seg=False) }}
 
 locals {
+  {{ alarm.create(dimension="DBClusterIdentifier") }}
   create_instance_list = flatten([
     for k, v in local.lx_map : [
       for k_instance, v_instance in v.instance_map : {
@@ -25,7 +28,7 @@ locals {
     for k, v in var.cluster_map : k => v
   }
   l1_map = {
-    for k, v in local.l0_map : k => merge(v, module.name_map.data[k], module.vpc_map.data[k], {
+    for k, v in local.l0_map : k => merge(v, module.alarm_map.data[k], module.name_map.data[k], module.vpc_map.data[k], {
       allow_major_version_upgrade = v.allow_major_version_upgrade == null ? var.cluster_allow_major_version_upgrade_default : v.allow_major_version_upgrade
       apply_immediately           = v.apply_immediately == null ? var.cluster_apply_immediately_default : v.apply_immediately
       backup_retention_period_day = v.backup_retention_period_day == null ? var.cluster_backup_retention_period_day_default : v.backup_retention_period_day
@@ -67,6 +70,7 @@ locals {
       v,
       module.password_secret.data[k],
       {
+        {{ alarm.out() }}
         cluster_arn             = aws_docdb_cluster.this_cluster[k].arn
         cluster_endpoint        = aws_docdb_cluster.this_cluster[k].endpoint
         cluster_id              = aws_docdb_cluster.this_cluster[k].id

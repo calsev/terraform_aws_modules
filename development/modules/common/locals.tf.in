@@ -68,8 +68,20 @@ locals {
     {
       application    = var.std_var.app,
       environment    = var.std_var.env,
-      "tf.workspace" = terraform.workspace
+      "tf.workspace" = local.workspace_is_copy ? local.workspace : "default"
     }
   )
-  workspace_suffix = terraform.workspace == "default" ? "" : "-${terraform.workspace}"
+  # A workspace named for an environment selects that environment's state
+  # (tf-backend/<env>/...): it is the stack itself, so names take no suffix and the tag
+  # keeps the value the resources had before states were split by environment. That holds
+  # for standard names and the module's own environment. Any other workspace is a second
+  # copy of the stack, named and tagged apart.
+  workspace = coalesce(var.workspace, terraform.workspace)
+  workspace_is_copy = !contains([
+    "default", "com", "common", var.std_var.env,
+    "dev", "develop", "development",
+    "stg", "stage", "staging",
+    "prd", "prod", "production",
+  ], local.workspace)
+  workspace_suffix = local.workspace_is_copy ? "-${local.workspace}" : ""
 }

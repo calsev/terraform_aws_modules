@@ -8,7 +8,9 @@ variable "cors_map" {
     acm_certificate_key = optional(string)
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)

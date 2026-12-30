@@ -51,6 +51,7 @@ variable "target_map" {
       })))
       http_request_method_list = optional(list(string))
       path_pattern_list        = optional(list(string))
+      path_regex_list          = optional(list(string), []) # Whole-path regular expressions
       query_string_map = optional(map(object({
         key_pattern   = optional(string)
         value_pattern = string

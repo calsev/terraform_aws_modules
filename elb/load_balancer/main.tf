@@ -55,6 +55,12 @@ resource "aws_wafv2_web_acl_association" "waf" {
   web_acl_arn  = each.value.waf_acl_arn
 }
 
+resource "aws_lb_listener_certificate" "this_cert" {
+  for_each        = local.create_certificate_map
+  certificate_arn = var.dns_data.region_domain_cert_map[var.std_map.aws_region_name][each.value.certificate_key].certificate_arn
+  listener_arn    = module.elb_listener.data[each.value.listener_key].elb_listener_arn
+}
+
 module "elb_listener" {
   source                             = "../../elb/listener"
   dns_data                           = var.dns_data

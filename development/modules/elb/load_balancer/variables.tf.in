@@ -8,6 +8,7 @@ variable "alert_level_default" {
 variable "elb_map" {
   type = map(object({
     acm_certificate_key                                          = optional(string) # Will be injected into HTTPS listener
+    attached_certificate_key_list = optional(list(string), []) # Additional certificates for every HTTPS listener
     {{ alarm.var_item() }}
     desync_mitigation_mode                                       = optional(string)
     dns_from_zone_key                                            = optional(string)
@@ -30,6 +31,9 @@ variable "elb_map" {
     log_connection_enabled                                       = optional(bool)
     log_db_bucket                                                = optional(string)
     log_db_key                                                   = optional(string)
+    routing_http_response_strict_transport_security_header_value = optional(string)
+    routing_http_response_x_content_type_options_header_value = optional(string)
+    routing_http_response_x_frame_options_header_value = optional(string)
     {{ name.var_item() }}
     preserve_host_header                                         = optional(bool)
     port_to_protocol_to_listener_map = optional(map(map(object({

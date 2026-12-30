@@ -6,12 +6,12 @@ import os
 import typing
 
 import boto3
+from botocore.config import Config
 
-logging.basicConfig(
-    format="%(asctime)s %(levelname)-8s %(message)s",
-    level=logging.INFO,
-)
+# The Lambda runtime puts a handler on the root logger before it imports this module,
+# so logging.basicConfig does nothing there: set the level on this module's own logger.
 logger = logging.getLogger("ri-purchaser")
+logger.setLevel(logging.INFO)
 
 DRY_RUN = os.environ.get("DRY_RUN", "0") != "0"
 EMAIL_RECIPIENT = os.environ.get("EMAIL_RECIPIENT", "${email_recipient}")
@@ -295,7 +295,10 @@ def send_notification_email(
         num_ri_purchased_this_month + len(purchased_ri_list),
         monthly_quota_for_new_ri,
     )
-    ses_client = typing.cast(typing.Any, boto3.client("ses"))
+    ses_client = typing.cast(
+        typing.Any,
+        boto3.client("ses", config=Config(retries={"total_max_attempts": 1})),
+    )
     ses_client.send_email(
         Source=EMAIL_SENDER,
         Destination={"ToAddresses": [EMAIL_RECIPIENT]},
@@ -365,4 +368,6 @@ def lambda_handler(
 
 
 if __name__ == "__main__":
+    # Run outside Lambda, nothing has put a handler on the root logger yet
+    logging.basicConfig(format="%(asctime)s %(levelname)-8s %(message)s")
     purchase_reserved_instances()

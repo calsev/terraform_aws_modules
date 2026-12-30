@@ -2,6 +2,7 @@ variable "compute_map" {
   type = map(object({
     api_stop_disabled               = optional(bool)
     auto_recovery_enabled           = optional(bool)
+    cloudwatch_agent_metrics_enabled = optional(bool)
     cpu_option_amd_sev_snp_enabled  = optional(bool)
     cpu_option_core_count           = optional(number)
     cpu_option_threads_per_core     = optional(number)
@@ -283,6 +284,12 @@ variable "image_search_tag_owner" {
 {{ monitor.data() }}
 
 {{ name.var() }}
+
+variable "cloudwatch_agent_metrics_enabled" {
+  type        = bool
+  default     = true
+  description = "Start the CloudWatch agent with the shared metrics configuration at boot unless overridden in the template's compute_map entry."
+}
 
 variable "set_ecs_cluster_in_user_data" {
   type    = bool

@@ -1,43 +1,44 @@
 variable "compute_map" {
   type = map(object({
-    api_stop_disabled               = optional(bool)
-    auto_recovery_enabled           = optional(bool)
-    cpu_option_amd_sev_snp_enabled  = optional(bool)
-    cpu_option_core_count           = optional(number)
-    cpu_option_threads_per_core     = optional(number)
-    dns_private_aaaa_record_enabled = optional(bool)
-    dns_private_a_record_enabled    = optional(bool)
-    dns_private_hostname_type       = optional(string)
-    ebs_optimized                   = optional(bool)
-    hibernation_enabled             = optional(bool)
-    iam_instance_profile_arn        = optional(string)
-    image_id                        = optional(string)
-    image_search_for_ecs            = optional(bool)
-    image_search_tag                = optional(string)
-    instance_allocation_type        = optional(string)
-    instance_storage_gib            = optional(number)
-    instance_type                   = optional(string)
-    key_pair_key                    = optional(string)
-    metadata_endpoint_enabled       = optional(bool)
-    metadata_version_2_required     = optional(bool)
-    metadata_ipv6_enabled           = optional(bool)
-    metadata_response_hop_limit     = optional(number)
-    metadata_tags_enabled           = optional(bool)
-    monitoring_advanced_enabled     = optional(bool)
-    name_append                     = optional(string)
-    name_include_app_fields         = optional(bool)
-    name_infix                      = optional(bool)
-    name_prefix                     = optional(string)
-    name_prepend                    = optional(string)
-    name_suffix                     = optional(string)
-    nitro_enclaves_enabled          = optional(bool)
-    placement_partition_count       = optional(number)
-    placement_spread_level          = optional(string)
-    placement_strategy              = optional(string)
-    storage_volume_encrypted        = optional(bool)
-    storage_volume_type             = optional(string)
-    update_default_template_version = optional(bool)
-    user_data_command_list          = optional(list(string))
+    api_stop_disabled                = optional(bool)
+    auto_recovery_enabled            = optional(bool)
+    cloudwatch_agent_metrics_enabled = optional(bool)
+    cpu_option_amd_sev_snp_enabled   = optional(bool)
+    cpu_option_core_count            = optional(number)
+    cpu_option_threads_per_core      = optional(number)
+    dns_private_aaaa_record_enabled  = optional(bool)
+    dns_private_a_record_enabled     = optional(bool)
+    dns_private_hostname_type        = optional(string)
+    ebs_optimized                    = optional(bool)
+    hibernation_enabled              = optional(bool)
+    iam_instance_profile_arn         = optional(string)
+    image_id                         = optional(string)
+    image_search_for_ecs             = optional(bool)
+    image_search_tag                 = optional(string)
+    instance_allocation_type         = optional(string)
+    instance_storage_gib             = optional(number)
+    instance_type                    = optional(string)
+    key_pair_key                     = optional(string)
+    metadata_endpoint_enabled        = optional(bool)
+    metadata_version_2_required      = optional(bool)
+    metadata_ipv6_enabled            = optional(bool)
+    metadata_response_hop_limit      = optional(number)
+    metadata_tags_enabled            = optional(bool)
+    monitoring_advanced_enabled      = optional(bool)
+    name_append                      = optional(string)
+    name_include_app_fields          = optional(bool)
+    name_infix                       = optional(bool)
+    name_prefix                      = optional(string)
+    name_prepend                     = optional(string)
+    name_suffix                      = optional(string)
+    nitro_enclaves_enabled           = optional(bool)
+    placement_partition_count        = optional(number)
+    placement_spread_level           = optional(string)
+    placement_strategy               = optional(string)
+    storage_volume_encrypted         = optional(bool)
+    storage_volume_type              = optional(string)
+    update_default_template_version  = optional(bool)
+    user_data_command_list           = optional(list(string))
     user_data_file_map = optional(map(object({
       content     = string
       permissions = string
@@ -376,6 +377,12 @@ variable "name_suffix_default" {
   type        = string
   default     = ""
   description = "Appended after context suffix"
+}
+
+variable "cloudwatch_agent_metrics_enabled" {
+  type        = bool
+  default     = true
+  description = "Start the CloudWatch agent with the shared metrics configuration at boot unless overridden in the template's compute_map entry."
 }
 
 variable "set_ecs_cluster_in_user_data" {

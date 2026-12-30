@@ -76,6 +76,12 @@ variable "db_map" {
     secret_is_param                           = optional(bool)
     username                                  = optional(string)
   }))
+  validation {
+    condition = alltrue([
+      for v in values(var.db_map) : contains(keys(var.db_instance_class_map), v.instance_class == null ? var.db_instance_class_default : v.instance_class)
+    ])
+    error_message = "Instance class missing from db_instance_class_map, add its memory and max_connections: ${join(", ", sort(distinct([for v in values(var.db_map) : v.instance_class == null ? var.db_instance_class_default : v.instance_class if !contains(keys(var.db_instance_class_map), v.instance_class == null ? var.db_instance_class_default : v.instance_class)])))}"
+  }
 }
 
 variable "db_active_directory_domain_default" {
@@ -83,12 +89,30 @@ variable "db_active_directory_domain_default" {
   default = null
 }
 
+variable "db_alarm_database_connections_fraction" {
+  type        = number
+  default     = 0.8
+  description = "The database_connections alarm fires above this fraction of the instance class's max_connections (db_instance_class_map)"
+}
+
+variable "db_alarm_freeable_memory_fraction" {
+  type        = number
+  default     = 0.1
+  description = "The freeable_memory alarm fires below the larger of this fraction of the instance class's memory (db_instance_class_map) and db_alarm_freeable_memory_min_mib"
+}
+
+variable "db_alarm_freeable_memory_min_mib" {
+  type    = number
+  default = 200
+}
+
 variable "db_alarm_map_default" {
   {{ alarm.var_default_type() }}
   default = {
     cpu_utilization = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when CPU utilization is high for database %s"
+      alarm_datapoints_to_trigger         = 2
+      alarm_description                   = "Average CPU utilization of database %s stayed above 80%% in each of two consecutive five-minute periods. Check the busiest queries (CloudWatch Database Insights) and what started them, before raising the instance class."
       alarm_name                          = "CPU Usage for %s"
       alert_level                         = null
       metric_name                         = "CPUUtilization"
@@ -100,9 +124,25 @@ variable "db_alarm_map_default" {
       statistic_threshold_percentile      = null
       statistic_threshold_value           = 80
     }
+    database_connections = {
+      alarm_action_enabled                = null
+      alarm_datapoints_to_trigger         = 1
+      alarm_description                   = "Connections to database %s neared the instance class's max_connections (by default 80%% of it). Check which clients hold the connections (pg_stat_activity) and whether one leaks them, before raising the instance class."
+      alarm_name                          = "Connections for %s"
+      alert_level                         = null
+      metric_name                         = "DatabaseConnections"
+      metric_namespace                    = "AWS/RDS"
+      statistic_comparison_operator       = "GreaterThanThreshold"
+      statistic_evaluation_period_count   = 1
+      statistic_evaluation_period_seconds = 300
+      statistic_for_metric                = "Maximum"
+      statistic_threshold_percentile      = null
+      statistic_threshold_value           = null # Computed from the instance class
+    }
     disk_queue = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when disk queue depth is high for database %s"
+      alarm_datapoints_to_trigger         = 2
+      alarm_description                   = "Average disk queue depth of database %s stayed above 10 in each of two consecutive five-minute periods. Check the queries waiting on IO (CloudWatch Database Insights) and the volume's IOPS and throughput, before raising its provisioned IOPS."
       alarm_name                          = "Disk Queue for %s"
       alert_level                         = null
       metric_name                         = "DiskQueueDepth"
@@ -116,7 +156,8 @@ variable "db_alarm_map_default" {
     }
     freeable_memory = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when freeable memory is low for database %s"
+      alarm_datapoints_to_trigger         = 3
+      alarm_description                   = "Average freeable memory of database %s stayed below the larger of a fraction of the instance class's memory and a floor (by default 10%% and 200 MiB) in each of three consecutive five-minute periods. Check for memory-heavy queries and connections (CloudWatch Database Insights), then consider a larger instance class."
       alarm_name                          = "Free Memory for %s"
       alert_level                         = null
       metric_name                         = "FreeableMemory"
@@ -126,51 +167,70 @@ variable "db_alarm_map_default" {
       statistic_evaluation_period_seconds = 300
       statistic_for_metric                = "Average"
       statistic_threshold_percentile      = null
-      statistic_threshold_value           = 1024 * 1024 * 1024 # 1 GiB
+      statistic_threshold_value           = null # Computed from the instance class
     }
-    read_iops = {
+    replication_slot_lag = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when read IOPS is high for database %s"
-      alarm_name                          = "Read IOPS for %s"
+      alarm_datapoints_to_trigger         = 3
+      alarm_description                   = "The oldest replication slot of database %s held back more than 4 GiB of WAL at least once in each of three consecutive five-minute periods. Check the slot's subscriber (pg_replication_slots); a stalled slot keeps WAL until the disk fills, so fix or drop it."
+      alarm_name                          = "Replication Slot Lag for %s"
       alert_level                         = null
-      metric_name                         = "ReadIOPS"
+      metric_name                         = "OldestReplicationSlotLag"
       metric_namespace                    = "AWS/RDS"
       statistic_comparison_operator       = "GreaterThanThreshold"
       statistic_evaluation_period_count   = 3
       statistic_evaluation_period_seconds = 300
-      statistic_for_metric                = "Average"
+      statistic_for_metric                = "Maximum"
       statistic_threshold_percentile      = null
-      statistic_threshold_value           = 500
+      statistic_threshold_value           = 4 * 1024 * 1024 * 1024 # 4 GiB
     }
     storage_space = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when storage is low for database %s"
+      alarm_datapoints_to_trigger         = 1
+      alarm_description                   = "Free storage of database %s fell below the larger of a fraction of its allocated storage and a floor (by default 10%% and 3 GiB). Check what grew (tables, WAL held by a replication slot, a restore or temporary files), then raise allocated_storage_gib or allocated_storage_max_gib for the instance in its stack."
       alarm_name                          = "Storage for %s"
       alert_level                         = null
       metric_name                         = "FreeStorageSpace"
       metric_namespace                    = "AWS/RDS"
       statistic_comparison_operator       = "LessThanThreshold"
-      statistic_evaluation_period_count   = 3
+      statistic_evaluation_period_count   = 1
       statistic_evaluation_period_seconds = 300
-      statistic_for_metric                = "Average"
+      statistic_for_metric                = "Minimum"
       statistic_threshold_percentile      = null
-      statistic_threshold_value           = 10 * 1024 * 1024 * 1024 # 10 GiB
+      statistic_threshold_value           = null # Computed from the allocated storage
     }
-    write_iops = {
+    transaction_id_age = {
       alarm_action_enabled                = null
-      alarm_description                   = "Alarm when write IOPS is high for database %s"
-      alarm_name                          = "Write IOPS for %s"
+      alarm_datapoints_to_trigger         = 1
+      alarm_description                   = "Database %s used over 1 billion transaction IDs since its oldest unfrozen transaction, half way to wraparound. Check that autovacuum keeps up and what blocks it (long transactions, replication slots, prepared transactions), then vacuum the oldest tables."
+      alarm_name                          = "Transaction ID Age for %s"
       alert_level                         = null
-      metric_name                         = "WriteIOPS"
+      metric_name                         = "MaximumUsedTransactionIDs"
       metric_namespace                    = "AWS/RDS"
       statistic_comparison_operator       = "GreaterThanThreshold"
-      statistic_evaluation_period_count   = 3
+      statistic_evaluation_period_count   = 1
       statistic_evaluation_period_seconds = 300
-      statistic_for_metric                = "Average"
+      statistic_for_metric                = "Maximum"
       statistic_threshold_percentile      = null
-      statistic_threshold_value           = 500
+      statistic_threshold_value           = 1000000000
     }
   }
+  description = <<-EOT
+    The default alarms, for PostgreSQL, as are the max_connections values of db_instance_class_map; a caller of another engine must supply its own alarm_map with thresholds for that engine.
+    A null statistic_threshold_value of storage_space, freeable_memory or database_connections is computed per instance: see the db_alarm_* variables.
+    Every instance's class must be in db_instance_class_map whatever its alarm_map, also for a caller that sets its own thresholds or uses another engine.
+  EOT
+}
+
+variable "db_alarm_storage_space_fraction" {
+  type        = number
+  default     = 0.1
+  description = "The storage_space alarm fires below the larger of this fraction of the instance's allocated storage and db_alarm_storage_space_min_gib"
+}
+
+variable "db_alarm_storage_space_min_gib" {
+  type    = number
+  default = 3
 }
 
 variable "db_allocated_storage_gib_default" {
@@ -305,7 +365,25 @@ variable "db_initial_name_default" {
 
 variable "db_instance_class_default" {
   type    = string
-  default = "db.t4g.micro"
+  default = "db.t4g.small"
+}
+
+variable "db_instance_class_map" {
+  type = map(object({
+    max_connections = number
+    memory_gib      = number
+  }))
+  default = {
+    "db.t4g.medium" = {
+      max_connections = 400
+      memory_gib      = 4
+    }
+    "db.t4g.small" = {
+      max_connections = 181
+      memory_gib      = 2
+    }
+  }
+  description = "Memory and max_connections of each instance class, for the freeable_memory and database_connections alarms. max_connections is the PostgreSQL RDS default, LEAST({DBInstanceClassMemory/9531392},5000), read with SHOW max_connections. Every class an instance uses must be here, whatever the instance's alarm_map (also its own thresholds or another engine): a missing class fails the plan."
 }
 
 variable "db_instance_identifier_is_prefix_default" {

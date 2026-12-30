@@ -120,6 +120,7 @@ module "ecs_cluster" {
   compute_provider_step_size_min_default                      = var.compute_provider_step_size_min_default
   compute_provider_target_capacity_default                    = var.compute_provider_target_capacity_default
   compute_user_data_command_list_default                      = var.compute_user_data_command_list_default
+  container_insights_disabled_cluster_keys                    = var.container_insights_disabled_cluster_keys
   elb_target_data_map                                         = module.elb_target.data
   iam_data                                                    = var.iam_data
   monitor_data                                                = var.monitor_data
@@ -139,7 +140,6 @@ module "fargate_cluster" {
 
 module "ecs_task" {
   source                                              = "../../ecs/task"
-  alert_enabled_default                               = var.alert_enabled_default
   ecs_cluster_data                                    = local.ecs_cluster_data
   iam_data                                            = var.iam_data
   log_group_class_default                             = var.log_group_class_default
@@ -247,7 +247,6 @@ module "codedeploy_config" {
 
 module "codedeploy_group" {
   source                                                 = "../../ci_cd/deploy/group"
-  alert_enabled_default                                  = var.alert_enabled_default
   ci_cd_account_data                                     = var.ci_cd_account_data
   deployment_app_data_map                                = module.codedeploy_app.data
   deployment_map                                         = local.create_deployment_map
@@ -290,6 +289,20 @@ resource "local_file" "deploy_script" {
   content         = each.value.deploy_script
   filename        = "${path.root}/${each.value.path_terraform_app_to_deploy_script}"
   file_permission = "0755"
+  # Checks of the app's wait_for_old_tasks tasks, here because every app has this resource
+  lifecycle {
+    precondition {
+      condition = !each.value.wait_for_old_tasks_enabled || (
+        each.value.deployment_uses_codedeploy &&
+        each.value.deployment_style_use_blue_green &&
+        length(each.value.container_definition_map) == 1 &&
+        alltrue([for v_container in values(each.value.container_definition_map) : v_container.image == null]) &&
+        each.value.image_build_enabled &&
+        each.value.image_has_default
+      )
+      error_message = "wait_for_old_tasks needs a CodeDeploy blue/green app (one ELB target) with its own image build and a single container running the app's own image"
+    }
+  }
 }
 
 resource "local_file" "deploy_spec" {
@@ -346,33 +359,35 @@ module "code_build" {
 }
 
 module "code_pipe" {
-  source                                       = "../../ci_cd/pipe_stack"
-  ci_cd_account_data                           = var.ci_cd_account_data
-  ci_cd_build_data_map                         = var.ci_cd_build_data_map
-  ci_cd_deploy_data_map                        = local.ci_cd_deploy_data_map
-  name_include_app_fields_default              = var.name_include_app_fields_default
-  name_infix_default                           = var.name_infix_default
-  pipe_build_data_key_default                  = var.pipe_build_data_key_default
-  pipe_map                                     = local.create_cicd_pipe_map
-  pipe_iam_role_arn_default                    = var.pipe_iam_role_arn_default
-  pipe_pipeline_type_default                   = var.pipe_pipeline_type_default
-  pipe_source_artifact_encryption_key_default  = var.pipe_source_artifact_encryption_key_default
-  pipe_source_artifact_format_default          = var.pipe_source_artifact_format_default
-  pipe_source_branch_default                   = var.pipe_source_branch_default
-  pipe_source_code_star_connection_key_default = var.pipe_source_code_star_connection_key_default
-  pipe_source_detect_changes_default           = var.pipe_source_detect_changes_default
-  pipe_source_repository_id_default            = var.pipe_source_repository_id_default
-  pipe_stage_category_default                  = var.pipe_stage_category_default
-  pipe_stage_iam_role_arn_default              = var.pipe_stage_iam_role_arn_default
-  pipe_stage_input_artifact_list_default       = var.pipe_stage_input_artifact_list_default
-  pipe_stage_owner_default                     = var.pipe_stage_owner_default
-  pipe_stage_provider_default                  = var.pipe_stage_provider_default
-  pipe_stage_version_default                   = var.pipe_stage_version_default
-  pipe_trigger_pull_request_event_list_default = var.pipe_trigger_pull_request_event_list_default
-  pipe_variable_map_default                    = var.pipe_variable_map_default
-  pipe_webhook_enabled_default                 = var.pipe_webhook_enabled_default
-  pipe_webhook_event_list_default              = var.pipe_webhook_event_list_default
-  pipe_webhook_filter_map_default              = var.pipe_webhook_filter_map_default
-  pipe_webhook_secret_is_param_default         = var.pipe_webhook_secret_is_param_default
-  std_map                                      = var.std_map
+  source                                           = "../../ci_cd/pipe_stack"
+  ci_cd_account_data                               = var.ci_cd_account_data
+  ci_cd_build_data_map                             = var.ci_cd_build_data_map
+  ci_cd_deploy_data_map                            = local.ci_cd_deploy_data_map
+  name_include_app_fields_default                  = var.name_include_app_fields_default
+  name_infix_default                               = var.name_infix_default
+  pipe_build_data_key_default                      = var.pipe_build_data_key_default
+  pipe_map                                         = local.create_cicd_pipe_map
+  pipe_iam_role_arn_default                        = var.pipe_iam_role_arn_default
+  pipe_pipeline_type_default                       = var.pipe_pipeline_type_default
+  pipe_source_artifact_encryption_key_default      = var.pipe_source_artifact_encryption_key_default
+  pipe_source_artifact_format_default              = var.pipe_source_artifact_format_default
+  pipe_source_branch_default                       = var.pipe_source_branch_default
+  pipe_source_code_star_connection_key_default     = var.pipe_source_code_star_connection_key_default
+  pipe_source_detect_changes_default               = var.pipe_source_detect_changes_default
+  pipe_source_repository_id_default                = var.pipe_source_repository_id_default
+  pipe_stage_category_default                      = var.pipe_stage_category_default
+  pipe_stage_iam_role_arn_default                  = var.pipe_stage_iam_role_arn_default
+  pipe_stage_input_artifact_list_default           = var.pipe_stage_input_artifact_list_default
+  pipe_stage_owner_default                         = var.pipe_stage_owner_default
+  pipe_stage_provider_default                      = var.pipe_stage_provider_default
+  pipe_stage_version_default                       = var.pipe_stage_version_default
+  pipe_trigger_pull_request_event_list_default     = var.pipe_trigger_pull_request_event_list_default
+  pipe_trigger_push_file_path_exclude_list_default = var.pipe_trigger_push_file_path_exclude_list_default
+  pipe_trigger_push_file_path_list_default         = var.pipe_trigger_push_file_path_list_default
+  pipe_variable_map_default                        = var.pipe_variable_map_default
+  pipe_webhook_enabled_default                     = var.pipe_webhook_enabled_default
+  pipe_webhook_event_list_default                  = var.pipe_webhook_event_list_default
+  pipe_webhook_filter_map_default                  = var.pipe_webhook_filter_map_default
+  pipe_webhook_secret_is_param_default             = var.pipe_webhook_secret_is_param_default
+  std_map                                          = var.std_map
 }

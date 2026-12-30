@@ -36,6 +36,11 @@ module "cdn" {
   std_map                                                              = var.std_map
 }
 
+module "apply_gate" {
+  source  = "../../ci_cd/apply_gate"
+  std_map = var.std_map
+}
+
 module "code_build" {
   source                          = "../../ci_cd/build"
   build_environment_type_default  = var.build_environment_type_default

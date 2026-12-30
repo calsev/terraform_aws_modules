@@ -10,7 +10,7 @@ locals {
   l2_map = {
     for k, v in local.l0_map : k => {
       resource_map = {
-        group  = ["${local.l1_map[k].log_group_arn}:*"]
+        group  = [local.l1_map[k].log_group_arn, "${local.l1_map[k].log_group_arn}:*"]
         stream = ["${local.l1_map[k].log_group_arn}:log-stream:*"]
         star   = ["*"]
       }

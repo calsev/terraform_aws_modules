@@ -1,0 +1,41 @@
+variable "dead_letter_message_retention_hours" {
+  type        = number
+  default     = 14 * 24
+  description = "Longer than message_retention_hours: a message SQS moves here keeps its original age"
+  validation {
+    condition     = var.dead_letter_message_retention_hours > var.message_retention_hours
+    error_message = "The dead-letter queue must keep messages longer than the queue"
+  }
+}
+
+variable "ip_pool_data_map" {
+  type = map(object({
+    name_effective = string
+  }))
+}
+
+variable "ip_pool_key" {
+  type = string
+}
+
+variable "message_max_receive_count" {
+  type        = number
+  default     = 5
+  description = "Receives of a message that end without its deletion before SQS moves it to the dead-letter queue"
+}
+
+variable "message_retention_hours" {
+  type    = number
+  default = 7 * 24
+}
+
+{{ monitor.data() }}
+
+variable "sender_address" {
+  type        = string
+  description = "SES emails a verification link to it when the identity is created, even on a verified domain"
+}
+
+{{ std.map() }}
+
+{{ std.map_map() }}

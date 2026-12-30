@@ -1,0 +1,19 @@
+variable "group_map" {
+  type = map(object({
+    {{ name.var_item() }}
+    role_create                  = optional(bool)
+    {{ iam.role_var_item() }}
+  }))
+}
+
+variable "group_role_create_default" {
+  type        = bool
+  default     = true
+  description = "If true, a role for the group's schedules is created, with the role_policy_* policies"
+}
+
+{{ name.var(append="schedule") }}
+
+{{ iam.role_var() }}
+
+{{ std.map() }}

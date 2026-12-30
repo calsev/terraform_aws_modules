@@ -6,6 +6,7 @@ variable "repo_map" {
   type = map(object({
     code_star_connection_key       = optional(string)
     build_environment_size         = optional(string) # e.g. small, medium, large
+    export_deploy_digest           = optional(bool, false) # Use this module's manifest spec, not the commit's: see image_manifest_deploy.yml
     {{ ci_cd.image_build_var_item() }}
     {{ name.var_item() }}
     {{ iam.role_var_item() }}

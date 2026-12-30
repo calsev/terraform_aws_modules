@@ -77,6 +77,7 @@ variable "table_alarm_map_default" {
       statistic_threshold_value           = 80
     }
   }
+  description = "The alarms of each PROVISIONED table without its own alarm_map. An on-demand table gets alarms only from its own alarm_map."
 }
 
 variable "table_attribute_map_default" {

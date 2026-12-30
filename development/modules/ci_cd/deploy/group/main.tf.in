@@ -1,14 +1,3 @@
-module "alert_trigger" {
-  # This alert triggers on failure
-  source                = "../../../event/alert"
-  alert_enabled_default = var.alert_enabled_default
-  alert_level_default   = var.alert_level_default
-  alert_map             = local.lx_map
-  monitor_data          = var.monitor_data
-  name_append_default   = "deploy_failed"
-  std_map               = var.std_map
-}
-
 resource "aws_codedeploy_deployment_group" "this_group" {
   for_each = local.lx_map
   dynamic "alarm_configuration" {

@@ -1,3 +1,33 @@
+# Source IPs exempt from the rules with manual_exempt_ip_excluded. They start empty and
+# people add or remove addresses by hand (infrastructure/README.md), so Terraform
+# leaves their addresses alone. An IP set holds one IP version, and the public load
+# balancers are dualstack, so there is one set for each.
+resource "aws_wafv2_ip_set" "this_ip_set_manual_exempt" {
+  for_each           = local.create_ip_set_manual_exempt_map
+  addresses          = []
+  description        = "IPv4 source IPs exempted by hand from the rules of ${each.value.name_effective} that allow it"
+  ip_address_version = "IPV4"
+  lifecycle {
+    ignore_changes = [addresses]
+  }
+  name  = "${each.value.name_effective}-manual-exempt"
+  scope = each.value.scope
+  tags  = each.value.tags
+}
+
+resource "aws_wafv2_ip_set" "this_ip_set_manual_exempt_ipv6" {
+  for_each           = local.create_ip_set_manual_exempt_map
+  addresses          = []
+  description        = "IPv6 source IPs exempted by hand from the rules of ${each.value.name_effective} that allow it"
+  ip_address_version = "IPV6"
+  lifecycle {
+    ignore_changes = [addresses]
+  }
+  name  = "${each.value.name_effective}-manual-exempt-ipv6"
+  scope = each.value.scope
+  tags  = each.value.tags
+}
+
 resource "aws_wafv2_ip_set" "this_ip_set_rate_exclude" {
   for_each           = local.create_ip_set_rate_exclude_map
   addresses          = each.value.rate_exclude_ip_cidr_list
@@ -62,6 +92,21 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
       content_type = custom_response_body.content_type
     }
   }
+  dynamic "data_protection_config" {
+    for_each = length(local.data_protection_fields_map[each.key]) == 0 ? [] : [local.data_protection_fields_map[each.key]]
+    content {
+      dynamic "data_protection" {
+        for_each = data_protection_config.value
+        content {
+          action = "SUBSTITUTION"
+          field {
+            field_keys = data_protection.value
+            field_type = data_protection.key
+          }
+        }
+      }
+    }
+  }
   default_action {
     dynamic "allow" {
       for_each = each.value.default_action_type == "allow" ? { this = {} } : {}
@@ -95,6 +140,40 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
           }
         }
       }
+    }
+  }
+  lifecycle {
+    precondition {
+      condition     = length(distinct([for v_rule in values(each.value.rule_map) : v_rule.priority])) == length(each.value.rule_map)
+      error_message = "Each rule of ${each.value.name_effective} needs its own priority."
+    }
+    # A rule only sees labels from rules evaluated before it, so a label match on a
+    # later rule would never match
+    precondition {
+      condition = alltrue([
+        for v_rule in values(each.value.rule_map) : v_rule.label_match_rule_key == null ? true : v_rule.priority > each.value.rule_map[v_rule.label_match_rule_key].priority && v_rule.uri_path_regex == null
+      ])
+      error_message = "In ${each.value.name_effective}, a rule with label_match_rule_key needs a higher priority number than the rule it names, and no uri_path_regex."
+    }
+    precondition {
+      condition     = alltrue([for v_rule in values(each.value.rule_map) : v_rule.label_match_or_count != 1])
+      error_message = "In ${each.value.name_effective}, a label match takes no or-conditions or at least two (WAF's OR takes two or more)."
+    }
+    # Without label_match_rule_key the rule is a plain rate rule, and these would be
+    # silently left out
+    precondition {
+      condition = alltrue([
+        for v_rule in values(each.value.rule_map) : v_rule.label_match_rule_key != null || (v_rule.label_match_or_count == 0 && !v_rule.manual_exempt_ip_excluded)
+      ])
+      error_message = "In ${each.value.name_effective}, label_match_* or-conditions and manual_exempt_ip_excluded need label_match_rule_key."
+    }
+    # A request a rule blocks, allows or challenges stops there, so only a count rule's
+    # labels reach later rules
+    precondition {
+      condition = alltrue([
+        for v_rule in values(each.value.rule_map) : v_rule.label_match_rule_key == null ? true : each.value.rule_map[v_rule.label_match_rule_key].type == "count"
+      ])
+      error_message = "In ${each.value.name_effective}, label_match_rule_key must name a count rule: a terminating rule's matches never reach a later rule."
     }
   }
   name = each.value.name_effective
@@ -203,33 +282,17 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
         name = rule.value.name
       }
       statement {
-        # and_statement # STMT
-        # byte_match_statement # STMT
-        # geo_match_statement # STMT
-        # ip_set_reference_statement # STMT
-        # label_match_statement # STMT
-        # managed_rule_group_statement # STMT
-        # not_statement # STMT
-        # or_statement # STMT
-        rate_based_statement {
-          aggregate_key_type = rule.value.aggregation_key_type
-          # custom_key # TODO
-          evaluation_window_sec = rule.value.aggregation_window_seconds
-          # forwarded_ip_config # TODO
-          limit = rule.value.limit
-          # Narrow the rate limit to one endpoint. The path is URL-decoded and
-          # lowercased first, so encoding or case variations still match.
-          # rate_exclude_ip_cidr_list leaves those source IPs out of the count,
-          # alone or together with the path match.
-          dynamic "scope_down_statement" {
-            for_each = rule.value.scope_down_uri_path_contains != null && length(each.value.rate_exclude_ip_cidr_list) == 0 ? { this = {} } : {}
-            content {
-              byte_match_statement {
+        # A rule with uri_path_regex matches requests by path instead of rate limiting
+        # them: those whose path matches uri_path_regex and not uri_path_regex_exclude.
+        dynamic "and_statement" {
+          for_each = rule.value.uri_path_regex != null && rule.value.uri_path_regex_exclude != null ? { this = {} } : {}
+          content {
+            statement {
+              regex_match_statement {
                 field_to_match {
                   uri_path {}
                 }
-                positional_constraint = "CONTAINS"
-                search_string         = lower(rule.value.scope_down_uri_path_contains)
+                regex_string = rule.value.uri_path_regex
                 text_transformation {
                   priority = 0
                   type     = "URL_DECODE"
@@ -240,30 +303,14 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
                 }
               }
             }
-          }
-          dynamic "scope_down_statement" {
-            for_each = rule.value.scope_down_uri_path_contains == null && length(each.value.rate_exclude_ip_cidr_list) != 0 ? { this = {} } : {}
-            content {
+            statement {
               not_statement {
                 statement {
-                  ip_set_reference_statement {
-                    arn = aws_wafv2_ip_set.this_ip_set_rate_exclude[each.key].arn
-                  }
-                }
-              }
-            }
-          }
-          dynamic "scope_down_statement" {
-            for_each = rule.value.scope_down_uri_path_contains != null && length(each.value.rate_exclude_ip_cidr_list) != 0 ? { this = {} } : {}
-            content {
-              and_statement {
-                statement {
-                  byte_match_statement {
+                  regex_match_statement {
                     field_to_match {
                       uri_path {}
                     }
-                    positional_constraint = "CONTAINS"
-                    search_string         = lower(rule.value.scope_down_uri_path_contains)
+                    regex_string = rule.value.uri_path_regex_exclude
                     text_transformation {
                       priority = 0
                       type     = "URL_DECODE"
@@ -274,11 +321,191 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
                     }
                   }
                 }
-                statement {
-                  not_statement {
-                    statement {
-                      ip_set_reference_statement {
-                        arn = aws_wafv2_ip_set.this_ip_set_rate_exclude[each.key].arn
+              }
+            }
+          }
+        }
+        # A rule with label_match_rule_key matches requests an earlier rule labeled,
+        # instead of rate limiting them, narrowed by its or-conditions and, with
+        # manual_exempt_ip_excluded, leaving out the manual exemption IP set.
+        dynamic "and_statement" {
+          for_each = rule.value.label_match_name != null && (rule.value.label_match_or_count != 0 || rule.value.manual_exempt_ip_excluded) ? { this = {} } : {}
+          content {
+            statement {
+              label_match_statement {
+                key   = rule.value.label_match_name
+                scope = "LABEL"
+              }
+            }
+            dynamic "statement" {
+              for_each = rule.value.label_match_or_count != 0 ? { this = {} } : {}
+              content {
+                or_statement {
+                  # A missing header has no size, so this matches only when it is present
+                  dynamic "statement" {
+                    for_each = toset(rule.value.label_match_header_present_list)
+                    iterator = header
+                    content {
+                      size_constraint_statement {
+                        comparison_operator = "GT"
+                        field_to_match {
+                          single_header {
+                            name = lower(header.value)
+                          }
+                        }
+                        size = 0
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                  dynamic "statement" {
+                    for_each = rule.value.label_match_header_prefix_map
+                    iterator = header
+                    content {
+                      byte_match_statement {
+                        field_to_match {
+                          single_header {
+                            name = lower(header.key)
+                          }
+                        }
+                        positional_constraint = "STARTS_WITH"
+                        search_string         = header.value
+                        text_transformation {
+                          priority = 0
+                          type     = "NONE"
+                        }
+                      }
+                    }
+                  }
+                  dynamic "statement" {
+                    for_each = toset(rule.value.label_match_uri_path_prefix_list)
+                    iterator = path_prefix
+                    content {
+                      byte_match_statement {
+                        field_to_match {
+                          uri_path {}
+                        }
+                        positional_constraint = "STARTS_WITH"
+                        search_string         = lower(path_prefix.value)
+                        text_transformation {
+                          priority = 0
+                          type     = "URL_DECODE"
+                        }
+                        text_transformation {
+                          priority = 1
+                          type     = "LOWERCASE"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            dynamic "statement" {
+              for_each = rule.value.manual_exempt_ip_excluded ? {
+                ipv4 = aws_wafv2_ip_set.this_ip_set_manual_exempt[each.key].arn
+                ipv6 = aws_wafv2_ip_set.this_ip_set_manual_exempt_ipv6[each.key].arn
+              } : {}
+              iterator = exempt
+              content {
+                not_statement {
+                  statement {
+                    ip_set_reference_statement {
+                      arn = exempt.value
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        # byte_match_statement # STMT
+        # geo_match_statement # STMT
+        # ip_set_reference_statement # STMT
+        dynamic "label_match_statement" {
+          for_each = rule.value.label_match_name != null && rule.value.label_match_or_count == 0 && !rule.value.manual_exempt_ip_excluded ? { this = {} } : {}
+          content {
+            key   = rule.value.label_match_name
+            scope = "LABEL"
+          }
+        }
+        # managed_rule_group_statement # STMT
+        # not_statement # STMT
+        # or_statement # STMT
+        dynamic "rate_based_statement" {
+          for_each = rule.value.uri_path_regex == null && rule.value.label_match_name == null ? { this = {} } : {}
+          content {
+            aggregate_key_type = rule.value.aggregation_key_type
+            # custom_key # TODO
+            evaluation_window_sec = rule.value.aggregation_window_seconds
+            # forwarded_ip_config # TODO
+            limit = rule.value.limit
+            # Narrow the rate limit to one endpoint. The path is URL-decoded and
+            # lowercased first, so encoding or case variations still match.
+            # rate_exclude_ip_cidr_list leaves those source IPs out of the count,
+            # alone or together with the path match.
+            dynamic "scope_down_statement" {
+              for_each = rule.value.scope_down_uri_path_contains != null && length(each.value.rate_exclude_ip_cidr_list) == 0 ? { this = {} } : {}
+              content {
+                byte_match_statement {
+                  field_to_match {
+                    uri_path {}
+                  }
+                  positional_constraint = "CONTAINS"
+                  search_string         = lower(rule.value.scope_down_uri_path_contains)
+                  text_transformation {
+                    priority = 0
+                    type     = "URL_DECODE"
+                  }
+                  text_transformation {
+                    priority = 1
+                    type     = "LOWERCASE"
+                  }
+                }
+              }
+            }
+            dynamic "scope_down_statement" {
+              for_each = rule.value.scope_down_uri_path_contains == null && length(each.value.rate_exclude_ip_cidr_list) != 0 ? { this = {} } : {}
+              content {
+                not_statement {
+                  statement {
+                    ip_set_reference_statement {
+                      arn = aws_wafv2_ip_set.this_ip_set_rate_exclude[each.key].arn
+                    }
+                  }
+                }
+              }
+            }
+            dynamic "scope_down_statement" {
+              for_each = rule.value.scope_down_uri_path_contains != null && length(each.value.rate_exclude_ip_cidr_list) != 0 ? { this = {} } : {}
+              content {
+                and_statement {
+                  statement {
+                    byte_match_statement {
+                      field_to_match {
+                        uri_path {}
+                      }
+                      positional_constraint = "CONTAINS"
+                      search_string         = lower(rule.value.scope_down_uri_path_contains)
+                      text_transformation {
+                        priority = 0
+                        type     = "URL_DECODE"
+                      }
+                      text_transformation {
+                        priority = 1
+                        type     = "LOWERCASE"
+                      }
+                    }
+                  }
+                  statement {
+                    not_statement {
+                      statement {
+                        ip_set_reference_statement {
+                          arn = aws_wafv2_ip_set.this_ip_set_rate_exclude[each.key].arn
+                        }
                       }
                     }
                   }
@@ -287,7 +514,23 @@ resource "aws_wafv2_web_acl" "this_waf_acl" {
             }
           }
         }
-        # regex_match_statement # STMT
+        dynamic "regex_match_statement" {
+          for_each = rule.value.uri_path_regex != null && rule.value.uri_path_regex_exclude == null ? { this = {} } : {}
+          content {
+            field_to_match {
+              uri_path {}
+            }
+            regex_string = rule.value.uri_path_regex
+            text_transformation {
+              priority = 0
+              type     = "URL_DECODE"
+            }
+            text_transformation {
+              priority = 1
+              type     = "LOWERCASE"
+            }
+          }
+        }
         # regex_pattern_set_reference_statement # STMT
         # rule_group_reference_statement # STMT
         # size_constraint_statement # STMT

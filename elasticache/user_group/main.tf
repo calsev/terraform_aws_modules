@@ -29,6 +29,12 @@ resource "aws_elasticache_user" "this_user" {
   tags      = each.value.tags
   user_id   = each.value.name_effective
   user_name = each.value.user_name
+  timeouts {
+    # A user in a group that serves a replication group stays "modifying" while every
+    # node takes the new ACL. A two-node update took nearly the provider's default
+    # five minutes.
+    update = "15m"
+  }
 }
 
 resource "aws_elasticache_user_group" "this_group" {

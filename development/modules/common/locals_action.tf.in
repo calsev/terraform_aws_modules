@@ -834,13 +834,6 @@ locals {
           "UpdateSecretVersionStage",
         ]
       }
-      star = {
-        read = [
-          # "BatchGetSecretValue",
-          "GetRandomPassword",
-          "ListSecrets",
-        ]
-      }
     }
     sns = {
       topic = {
@@ -882,11 +875,6 @@ locals {
           "LabelParameterVersion",
           "RemoveTagsFromResource",
           "UnlabelParameterVersion",
-        ]
-      }
-      star = {
-        read = [
-          "DescribeParameters",
         ]
       }
     }

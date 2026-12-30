@@ -96,16 +96,10 @@ variable "db_organization_default" {
   description = "Ignored for clusters with parameter group"
 }
 
-variable "db_parameter_group_name_production_default" {
+variable "db_parameter_group_name_default" {
   type        = string
   default     = "InfluxDBV3Enterprise1Node"
-  description = "Will be used for any env starting with 'pr'."
-}
-
-variable "db_parameter_group_name_test_default" {
-  type        = string
-  default     = "InfluxDBV3Core"
-  description = "Will be used for any env not starting with 'pr'."
+  description = "Single-node InfluxDB 3 Enterprise in every environment"
 }
 
 variable "db_port_default" {
@@ -184,6 +178,24 @@ variable "name_suffix_default" {
   type        = string
   default     = ""
   description = "Appended after context suffix"
+}
+
+variable "policy_access_list_default" {
+  type = list(string)
+  default = [
+    "read",
+  ]
+  description = "Access variants to create as customer-managed policies. Policy documents are always returned."
+}
+
+variable "policy_name_append_default" {
+  type    = string
+  default = "influx_auth"
+}
+
+variable "policy_name_prefix_default" {
+  type    = string
+  default = ""
 }
 
 variable "std_map" {

@@ -1,0 +1,4 @@
+output "data" {
+  value = local.output_data
+  {{ monitor.failure_alert_guard() }}
+}

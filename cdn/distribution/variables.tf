@@ -133,6 +133,7 @@ variable "domain_map" {
     response_cors_expose_header_list  = optional(list(string))
     response_cors_max_age_seconds     = optional(number)
     response_cors_origin_override     = optional(bool)
+    response_cors_preflight_enabled   = optional(bool)
     response_custom_header_map = optional(map(object({
       override = optional(bool)
       value    = string
@@ -334,6 +335,12 @@ variable "domain_response_cors_max_age_seconds_default" {
 variable "domain_response_cors_origin_override_default" {
   type    = bool
   default = true
+}
+
+variable "domain_response_cors_preflight_enabled_default" {
+  type        = bool
+  default     = false
+  description = "Whether CORS preflight (OPTIONS) requests work. If true, the origin bucket gets a CORS rule for the allowed origins of the domain, and CloudFront forwards the CORS request headers to it, in place of the policy of origin_request_policy_key. If false, every preflight fails with a 403."
 }
 
 variable "domain_response_custom_header_map_default" {

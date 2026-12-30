@@ -111,7 +111,9 @@ variable "table_map" {
   type = map(object({
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)
@@ -163,7 +165,9 @@ variable "table_map" {
 variable "table_alarm_map_default" {
   type = map(object({
     alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
     alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
     alarm_name                          = string # Human-friendly name
     alert_level                         = optional(string)
     metric_name                         = optional(string)
@@ -205,6 +209,7 @@ variable "table_alarm_map_default" {
       statistic_threshold_value           = 80
     }
   }
+  description = "The alarms of each PROVISIONED table without its own alarm_map. An on-demand table gets alarms only from its own alarm_map."
 }
 
 variable "table_attribute_map_default" {

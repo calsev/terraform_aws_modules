@@ -21,6 +21,7 @@ module "elb_listener" {
 module "ecs_cluster" {
   source                                                      = "../../ecs/compute"
   {{ ecs.compute_map_item() }}
+  container_insights_disabled_cluster_keys                    = var.container_insights_disabled_cluster_keys
   elb_target_data_map                                         = module.elb_target.data
   iam_data                                                    = var.iam_data
   monitor_data                                                = var.monitor_data
@@ -36,7 +37,6 @@ module "fargate_cluster" {
 
 module "ecs_task" {
   source                                              = "../../ecs/task"
-  alert_enabled_default                               = var.alert_enabled_default
   ecs_cluster_data                                    = local.ecs_cluster_data
   iam_data                                            = var.iam_data
   {{ log.map_item() }}
@@ -77,7 +77,6 @@ module "codedeploy_config" {
 
 module "codedeploy_group" {
   source                                                 = "../../ci_cd/deploy/group"
-  alert_enabled_default                                  = var.alert_enabled_default
   ci_cd_account_data                                     = var.ci_cd_account_data
   deployment_app_data_map                                = module.codedeploy_app.data
   deployment_map                                         = local.create_deployment_map
@@ -105,6 +104,20 @@ resource "local_file" "deploy_script" {
   content         = each.value.deploy_script
   filename        = "${path.root}/${each.value.path_terraform_app_to_deploy_script}"
   file_permission = "0755"
+  # Checks of the app's wait_for_old_tasks tasks, here because every app has this resource
+  lifecycle {
+    precondition {
+      condition = !each.value.wait_for_old_tasks_enabled || (
+        each.value.deployment_uses_codedeploy &&
+        each.value.deployment_style_use_blue_green &&
+        length(each.value.container_definition_map) == 1 &&
+        alltrue([for v_container in values(each.value.container_definition_map) : v_container.image == null]) &&
+        each.value.image_build_enabled &&
+        each.value.image_has_default
+      )
+      error_message = "wait_for_old_tasks needs a CodeDeploy blue/green app (one ELB target) with its own image build and a single container running the app's own image"
+    }
+  }
 }
 
 resource "local_file" "deploy_spec" {
