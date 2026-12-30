@@ -44,7 +44,7 @@ def format_dir(
         elif os.path.isdir(file_path) and not any(
             tag in file_name for tag in ["cache", ".git", ".terraform", "venv"]
         ):
-            format_dir(file_path)
+            format_dir(file_path, no_fmt=no_fmt)
 
 
 def main(
