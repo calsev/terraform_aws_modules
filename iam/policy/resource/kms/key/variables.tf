@@ -22,6 +22,12 @@ variable "policy_create" {
   default = true
 }
 
+variable "ses_sns_topic_arn" {
+  type        = string
+  default     = null
+  description = "SNS topic SES may use this key for, known at plan time"
+}
+
 variable "std_map" {
   type = object({
     access_title_map               = map(string)

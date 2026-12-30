@@ -10,15 +10,16 @@ module "basic_build_role" {
     # We emulate this here of course :)
     bucket = module.build_bucket.data[local.bucket_name]
     code_star = {
-      connection = {}
+      connection = var.build_basic_code_star_connection == null ? {} : { basic = var.build_basic_code_star_connection }
     }
     log        = module.build_log.data[local.base_name]
     log_public = null
     policy     = null
     role       = null
   }
-  name    = "build_basic"
-  std_map = var.std_map
+  code_star_connection_key = var.build_basic_code_star_connection == null ? null : "basic"
+  name                     = "build_basic"
+  std_map                  = var.std_map
 }
 
 module "public_log_access_role" {

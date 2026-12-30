@@ -62,7 +62,7 @@ variable "layer_pip_platform_default" {
 variable "layer_pip_python_executable_default" {
   type        = string
   default     = "python"
-  description = "The interpreter that runs the build script at plan and apply. Applying needs pip, pex==2.107.1 and packaging==26.3 installed in it; no local installation of the target Python runtime is needed."
+  description = "The interpreter that runs the build script at plan and apply. Applying needs pip, pex==2.109.6 and packaging==26.4 installed in it; no local installation of the target Python runtime is needed."
 }
 
 variable "layer_pip_requirement_list_default" {

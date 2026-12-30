@@ -27,15 +27,16 @@ if [ ! -z "$wait" ]; then
 
     while [[ $STATUS == "Created" || $STATUS == "InProgress" || $STATUS == "Pending" || $STATUS == "Queued" || $STATUS == "Ready" ]]; do
         echo "Status: $STATUS..."
-        STATUS=$(aws deploy get-deployment \
-            --deployment-id $ID \
-            --output text \
-            --query '[deploymentInfo.status]')
 
         SLEEP_TIME=30
 
         echo "Sleeping for: $SLEEP_TIME Seconds"
         sleep $SLEEP_TIME
+
+        STATUS=$(aws deploy get-deployment \
+            --deployment-id $ID \
+            --output text \
+            --query '[deploymentInfo.status]')
     done
 
     if [[ $STATUS == "Succeeded" ]]; then

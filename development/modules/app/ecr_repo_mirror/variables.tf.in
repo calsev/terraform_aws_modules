@@ -15,7 +15,15 @@ variable "min_instances" {
   default = 0
 }
 
-{{ monitor.data() }}
+variable "repo_lifecycle_tag_map_default" {
+  type = map(object({
+    tag_max_count    = optional(number)
+    tag_pattern_list = list(string)
+  }))
+  default = null
+}
+
+{{ monitor.data(failure_alert=True) }}
 
 variable "schedule_expression" {
   type    = string

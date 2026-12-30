@@ -1,7 +1,8 @@
 resource "aws_ecr_repository" "this_repo" {
   for_each = local.lx_map
   image_scanning_configuration {
-    scan_on_push = true
+    # The registry's scan rules determine which repositories are scanned.
+    scan_on_push = false
   }
   image_tag_mutability = "MUTABLE"
   name                 = each.value.name_effective

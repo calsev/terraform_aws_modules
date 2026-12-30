@@ -9,6 +9,7 @@ module "this_bucket_policy" {
   allow_log_waf          = each.value.allow_log_waf
   allow_public           = each.value.allow_public
   bucket_name            = each.value.name_effective
+  deny_object_write_map  = each.value.deny_object_write_map
   sid_map                = each.value.sid_map
   std_map                = var.std_map
 }

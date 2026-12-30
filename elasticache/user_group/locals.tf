@@ -26,7 +26,7 @@ module "user_name_map" {
 
 locals {
   create_secret_map = {
-    # Named <user>-<group>-cache, e.g. messaging-durable-cache-dev-usea1
+    # Names the cache credential after its user and group, for example reader-primary-cache.
     for k, v in local.user_x_map : "${v.user_key}_${v.group_key}_cache" => {
       name_include_app_fields = v.name_include_app_fields
       name_infix              = v.name_infix

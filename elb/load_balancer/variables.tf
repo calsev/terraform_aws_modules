@@ -20,10 +20,13 @@ variable "dns_data" {
 
 variable "elb_map" {
   type = map(object({
-    acm_certificate_key = optional(string) # Will be injected into HTTPS listener
+    acm_certificate_key           = optional(string)           # Will be injected into HTTPS listener
+    attached_certificate_key_list = optional(list(string), []) # Additional certificates for every HTTPS listener
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)
@@ -56,6 +59,9 @@ variable "elb_map" {
     log_connection_enabled                                       = optional(bool)
     log_db_bucket                                                = optional(string)
     log_db_key                                                   = optional(string)
+    routing_http_response_strict_transport_security_header_value = optional(string)
+    routing_http_response_x_content_type_options_header_value    = optional(string)
+    routing_http_response_x_frame_options_header_value           = optional(string)
     name_append                                                  = optional(string)
     name_include_app_fields                                      = optional(bool)
     name_infix                                                   = optional(bool)
@@ -91,7 +97,9 @@ variable "elb_map" {
 variable "elb_alarm_map_default" {
   type = map(object({
     alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
     alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
     alarm_name                          = string # Human-friendly name
     alert_level                         = optional(string)
     metric_name                         = optional(string)

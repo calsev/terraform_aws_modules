@@ -48,7 +48,7 @@ resource "aws_cloudfront_response_headers_policy" "header_policy" {
       dynamic "items" {
         for_each = each.value.response_remove_header_list
         content {
-          header = each.value
+          header = items.value
         }
       }
     }
@@ -129,7 +129,7 @@ resource "aws_cloudfront_distribution" "this_distribution" {
   lifecycle {
     precondition {
       condition     = local.bucket_setting_map[each.key] == local.create_bucket_map[each.value.bucket_key]
-      error_message = "Domains sharing origin bucket ${each.value.origin_fqdn} must agree on its origin_* and notification_lambda_map settings"
+      error_message = "Domains sharing origin bucket ${each.value.origin_fqdn} must agree on its origin_*, notification_lambda_map and response_cors_preflight_enabled settings. Preflight on a shared bucket requires response_cors_allowed_origin_list = [\"*\"] on each of its domains, because each domain's own aliases lead its list of allowed origins"
     }
   }
   http_version    = each.value.http_version_max_supported

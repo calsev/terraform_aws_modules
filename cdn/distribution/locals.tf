@@ -20,6 +20,8 @@ locals {
   bucket_setting_map = {
     for k, v in local.lx_map : k => {
       allow_public            = v.origin_allow_public
+      cors_allowed_origins    = v.response_cors_preflight_enabled ? v.response_cors_allowed_origin_list_all : null
+      cors_enabled            = v.response_cors_preflight_enabled ? true : null # Null keeps the bucket module's default: a rule only for a website
       dns_enabled             = v.origin_dns_enabled
       enable_acceleration     = v.origin_enable_acceleration
       log_target_bucket_name  = v.origin_log_target_bucket_name
@@ -100,6 +102,7 @@ locals {
       response_cors_expose_header_list                      = v.response_cors_expose_header_list == null ? var.domain_response_cors_expose_header_list_default : v.response_cors_expose_header_list
       response_cors_max_age_seconds                         = v.response_cors_max_age_seconds == null ? var.domain_response_cors_max_age_seconds_default : v.response_cors_max_age_seconds
       response_cors_origin_override                         = v.response_cors_origin_override == null ? var.domain_response_cors_origin_override_default : v.response_cors_origin_override
+      response_cors_preflight_enabled                       = v.response_cors_preflight_enabled == null ? var.domain_response_cors_preflight_enabled_default : v.response_cors_preflight_enabled
       response_custom_header_map                            = v.response_custom_header_map == null ? var.domain_response_custom_header_map_default : v.response_custom_header_map
       response_remove_header_list                           = v.response_remove_header_list == null ? var.domain_response_remove_header_list_default : v.response_remove_header_list
       response_security_header_content_policy_origin_map    = v.response_security_header_content_policy_origin_map == null ? var.domain_response_security_header_content_policy_origin_map_default : v.response_security_header_content_policy_origin_map
@@ -129,11 +132,11 @@ locals {
       alias_name_list                   = concat([local.l1_map[k].name_simple], local.l1_map[k].dns_alias_san_list)
       cache_policy_id                   = v.cache_policy_id != null ? v.cache_policy_id : var.cdn_global_data.cache_policy_map[local.l1_map[k].cache_policy_key].policy_id
       logging_bucket_name               = local.l1_map[k].logging_bucket_key == null ? null : var.s3_data_map[local.l1_map[k].logging_bucket_key].name_effective
-      origin_request_policy_id          = var.cdn_global_data.origin_request_policy_map[local.l1_map[k].origin_request_policy_key].policy_id
+      origin_request_policy_id          = local.l1_map[k].response_cors_preflight_enabled ? "88a5eaf4-2fd4-4709-b370-b4c650ea3fcf" : var.cdn_global_data.origin_request_policy_map[local.l1_map[k].origin_request_policy_key].policy_id # The ID is AWS's Managed-CORS-S3Origin, which forwards the headers S3 needs to answer a preflight
       response_cors_allowed_origin_list = [for origin in local.l1_map[k].response_cors_allowed_origin_list : origin == "*" ? "*" : startswith(origin, "http") ? origin : "https://${origin}"]
       response_custom_header_map = {
         for k_head, v_head in local.l1_map[k].response_custom_header_map : k_head => merge(v_head, {
-          override = v_head.override == null ? var.domain_response_custom_header_override_default : v.override
+          override = v_head.override == null ? var.domain_response_custom_header_override_default : v_head.override
         })
       }
       response_security_header_content_policy_origin_map_all = {

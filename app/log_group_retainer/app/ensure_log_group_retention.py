@@ -6,7 +6,7 @@ import typing
 
 import boto3
 
-logger = logging.getLogger("ri-purchaser")
+logger = logging.getLogger("log-group-retainer")
 logger.setLevel(logging.INFO)
 
 RETENTION_STR = os.environ.get(
@@ -111,4 +111,6 @@ def lambda_handler(
 
 
 if __name__ == "__main__":
+    # Run outside Lambda, nothing has put a handler on the root logger yet
+    logging.basicConfig()
     ensure_log_group_retention_for_account()

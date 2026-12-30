@@ -9,6 +9,12 @@ locals {
   create_instance_map = {
     for k, v in local.lx_map : k => v if !v.is_cluster
   }
+  # The read policy of the auth parameters secret the service creates, named from its ARN
+  create_policy_map = {
+    for k, v in local.lx_map : k => merge(v, {
+      sm_secret_name = split(":", v.is_cluster ? aws_timestreaminfluxdb_db_cluster.this[k].influx_auth_parameters_secret_arn : aws_timestreaminfluxdb_db_instance.this[k].influx_auth_parameters_secret_arn)[6]
+    })
+  }
   l0_map = {
     for k, v in var.db_map : k => v
   }
@@ -24,7 +30,7 @@ locals {
       maintenance_window      = v.maintenance_window == null ? var.db_maintenance_window_default : v.maintenance_window
       network_type            = v.network_type == null ? var.db_network_type_default : v.network_type
       organization            = v.organization == null ? var.db_organization_default : v.organization
-      parameter_group_name    = v.parameter_group_name == null ? startswith(var.std_map.env, "pr") ? var.db_parameter_group_name_production_default : var.db_parameter_group_name_test_default : v.parameter_group_name
+      parameter_group_name    = v.parameter_group_name == null ? var.db_parameter_group_name_default : v.parameter_group_name
       port                    = v.port == null ? var.db_port_default : v.port
       publicly_access_enabled = v.publicly_access_enabled == null ? var.db_publicly_access_enabled_default : v.publicly_access_enabled
       storage_gib             = v.storage_gib == null ? var.db_storage_gib_default : v.storage_gib
@@ -49,6 +55,7 @@ locals {
       {
         for k_attr, v_attr in v : k_attr => v_attr if !contains([], k_attr)
       },
+      module.this_policy.data[k], # The secret's iam maps
       {
         db_arn             = v.is_cluster ? aws_timestreaminfluxdb_db_cluster.this[k].arn : aws_timestreaminfluxdb_db_instance.this[k].arn
         db_endpoint        = v.is_cluster ? aws_timestreaminfluxdb_db_cluster.this[k].endpoint : aws_timestreaminfluxdb_db_instance.this[k].endpoint

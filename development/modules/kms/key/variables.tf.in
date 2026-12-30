@@ -3,6 +3,11 @@ variable "allow_cloudtrail_default" {
   default = true
 }
 
+variable "allow_cognito_default" {
+  type    = bool
+  default = true
+}
+
 variable "allow_iam_delegation_default" {
   type    = bool
   default = true
@@ -11,6 +16,7 @@ variable "allow_iam_delegation_default" {
 variable "key_map" {
   type = map(object({
     allow_cloudtrail                           = optional(bool)
+    allow_cognito                              = optional(bool)
     allow_iam_delegation                       = optional(bool)
     custom_key_store_id                        = optional(string)
     customer_master_key_spec                   = optional(string)
@@ -24,6 +30,7 @@ variable "key_map" {
     policy_lockout_safety_check_bypass_enabled = optional(bool)
     policy_name_append                         = optional(string)
     rotation_period_days                       = optional(number)
+    ses_sns_topic_arn                          = optional(string)
     xks_key_id                                 = optional(string)
   }))
 }

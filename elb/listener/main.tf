@@ -74,7 +74,10 @@ resource "aws_lb_listener" "this_listener" {
       type             = default_action.value.action_type
     }
   }
-  load_balancer_arn = each.value.elb_arn
+  routing_http_response_strict_transport_security_header_value = each.value.listen_protocol == "HTTPS" ? each.value.routing_http_response_strict_transport_security_header_value : null
+  routing_http_response_x_content_type_options_header_value    = each.value.listen_protocol == "HTTPS" ? each.value.routing_http_response_x_content_type_options_header_value : null
+  routing_http_response_x_frame_options_header_value           = each.value.listen_protocol == "HTTPS" ? each.value.routing_http_response_x_frame_options_header_value : null
+  load_balancer_arn                                            = each.value.elb_arn
   dynamic "mutual_authentication" {
     for_each = each.value.mutual_authentication_mode == null ? {} : { this = {} }
     content {
@@ -186,16 +189,17 @@ resource "aws_lb_listener_rule" "this_rule" {
         }
       }
       dynamic "path_pattern" {
-        for_each = length(condition.value.path_pattern_list) != 0 ? { this = {} } : {}
+        for_each = length(condition.value.path_pattern_list) + length(condition.value.path_regex_list) != 0 ? { this = {} } : {}
         content {
-          values = condition.value.path_pattern_list
+          regex_values = length(condition.value.path_regex_list) != 0 ? condition.value.path_regex_list : null
+          values       = length(condition.value.path_pattern_list) != 0 ? condition.value.path_pattern_list : null
         }
       }
       dynamic "query_string" {
         for_each = condition.value.query_string_map
         content {
-          key   = query_string.key_pattern
-          value = query_string.value_pattern
+          key   = query_string.value.key_pattern
+          value = query_string.value.value_pattern
         }
       }
       dynamic "source_ip" {
@@ -214,6 +218,20 @@ resource "aws_lb_listener_rule" "this_rule" {
       # forward to action[1], so that position must be ignored as well.
       action[1].forward[0].target_group,
     ]
+    # The provider plans values and conditions as sets, so count the planned rule.
+    # https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-limits.html
+    # The user guide also gives a limit of 3 in one condition. It is not checked, because the
+    # API reference allows 5 source IPs in one.
+    postcondition {
+      condition = sum(flatten([
+        for c in self.condition : [
+          length(c.query_string),
+          [for b in concat(c.host_header, c.http_header, c.http_request_method, c.path_pattern, c.source_ip) : b.values == null ? 0 : length(b.values)],
+          [for b in c.path_pattern : b.regex_values == null ? 0 : length(b.regex_values)],
+        ]
+      ])) <= 5
+      error_message = "Listener rule ${each.value.name_effective} has more than 5 values in its conditions, hosts included, the most AWS allows. One path_regex_list expression can match several paths."
+    }
   }
   listener_arn = each.value.elb_listener_arn
   priority     = each.value.rule_priority

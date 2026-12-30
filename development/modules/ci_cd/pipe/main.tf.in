@@ -9,9 +9,10 @@ resource "aws_codepipeline" "this_pipeline" {
     region   = null # Only supported for cross-region
     type     = "S3"
   }
-  role_arn      = each.value.iam_role_arn
-  name          = each.value.name_effective
-  pipeline_type = each.value.pipeline_type
+  execution_mode = each.value.execution_mode
+  role_arn       = each.value.iam_role_arn
+  name           = each.value.name_effective
+  pipeline_type  = each.value.pipeline_type
   stage {
     action {
       category = "Source"
@@ -43,7 +44,11 @@ resource "aws_codepipeline" "this_pipeline" {
     for_each = each.value.stage_list
     content {
       dynamic "action" {
-        for_each = stage.value.action_map
+        # CodePipeline returns actions in run order. Terraform iterates map keys
+        # lexically, so pad the order (1-999) and break ties by action name.
+        for_each = {
+          for name, action in stage.value.action_map : format("%03d:%s", action.run_order, name) => action
+        }
         content {
           category         = action.value.category
           configuration    = action.value.configuration
@@ -51,11 +56,11 @@ resource "aws_codepipeline" "this_pipeline" {
           name             = action.value.name
           output_artifacts = action.value.output_artifact_list
           owner            = action.value.owner
-          namespace        = "${stage.value.name}${action.value.name}"
+          namespace        = action.value.category == "Approval" ? null : "${stage.value.name}${action.value.name}" # An approval produces no variables
           provider         = action.value.provider
           region           = var.std_map.aws_region_name
           role_arn         = action.value.iam_role_arn
-          run_order        = 1
+          run_order        = action.value.run_order
           version          = action.value.version
         }
       }
@@ -92,9 +97,15 @@ resource "aws_codepipeline" "this_pipeline" {
               excludes = null                       # TRIGGER
               includes = [each.value.source_branch] # TRIGGER
             }
-            file_paths {
-              excludes = null # TRIGGER
-              includes = null # TRIGGER
+            # Only with a path to filter: the provider sends an empty block as an empty
+            # filter, which UpdatePipeline refuses ("The trigger configuration for the
+            # source action is not valid"), so a pipeline could not drop its filter
+            dynamic "file_paths" {
+              for_each = length(concat(coalesce(each.value.trigger_push_file_path_exclude_list, []), coalesce(each.value.trigger_push_file_path_list, []))) > 0 ? { this = {} } : {}
+              content {
+                excludes = each.value.trigger_push_file_path_exclude_list # TRIGGER
+                includes = each.value.trigger_push_file_path_list         # TRIGGER
+              }
             }
             tags {
               excludes = null # TRIGGER

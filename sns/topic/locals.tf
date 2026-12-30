@@ -19,9 +19,28 @@ locals {
       sns_topic_name = v.name_effective
     })
   }
+  event_sid = {
+    access = "write"
+    condition_map = {
+      source_account = local.source_account_condition
+      source_arn = {
+        test = "ArnLike"
+        value_list = [
+          "arn:${var.std_map.iam_partition}:events:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:rule/*",
+        ]
+        variable = "aws:SourceArn"
+      }
+    }
+    identifier_list = ["events.amazonaws.com"]
+    identifier_type = "Service"
+  }
+  # Attributes the outputs leave out while they are unset
+  output_optional_list = ["dead_letter_queue_arn", "ses_configuration_set_name"]
   output_data = {
     subscription_map = {
-      for k, v in local.subscription_map : k => merge(v, {
+      for k, v in local.subscription_map : k => merge({
+        for k_attr, v_attr in v : k_attr => v_attr if v_attr != null || !contains(local.output_optional_list, k_attr)
+        }, {
         subscription_arn_map = {
           for k_topic in v.k_topic_list : k_topic => aws_sns_topic_subscription.this_sub["${k_topic}-${k}"].arn
         }
@@ -29,7 +48,10 @@ locals {
     }
     topic_map = {
       for k, v in local.tx_map : k => merge(
-        v,
+        {
+          for k_attr, v_attr in v : k_attr => v_attr
+          if k_attr != "allow_cloudwatch" && (v_attr != null || !contains(local.output_optional_list, k_attr))
+        },
         module.topic_policy.data[k],
         {
           policy_doc = v.has_policy ? module.resource_policy[k].iam_policy_doc : null
@@ -75,7 +97,7 @@ locals {
   }
   t2_map = {
     for k, v in var.topic_map : k => {
-      has_policy  = local.t1_map[k].allow_events
+      has_policy  = v.allow_cloudwatch || local.t1_map[k].allow_events || v.ses_configuration_set_name != null
       name_suffix = local.t1_map[k].is_fifo ? ".fifo" : ""
     }
   }

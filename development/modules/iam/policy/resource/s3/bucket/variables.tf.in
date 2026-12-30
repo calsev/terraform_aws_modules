@@ -42,6 +42,17 @@ variable "bucket_name" {
   type = string
 }
 
+# Objects that only the roles named may write or delete, by a name for the statement. The
+# deny binds everyone else, administrators included, whatever their own policies allow.
+# Whoever may change the bucket's policy can still lift it.
+variable "deny_object_write_map" {
+  type = map(object({
+    exempt_role_name_list = list(string)
+    object_key_list       = list(string)
+  }))
+  default = {}
+}
+
 variable "policy_create" {
   type    = bool
   default = true

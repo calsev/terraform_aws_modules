@@ -103,13 +103,15 @@ variable "rule_condition_map_default" {
     })))
     http_request_method_list = optional(list(string))
     path_pattern_list        = optional(list(string))
+    path_regex_list          = optional(list(string), []) # Whole-path regular expressions
     query_string_map = optional(map(object({
       key_pattern   = optional(string)
       value_pattern = string
     })))
     source_ip_list = optional(list(string))
   }))
-  default = {}
+  default     = {}
+  description = "Map of condition name to condition. All conditions must match. The default ecs_app host_match uses the certificate hostname. Set host_header_pattern_list on host_match to specify hosts. An HTTPS rule with no certificate key and a nonempty host_header_pattern_list in any condition skips the default host_match and uses a certificate already on the listener."
 }
 
 variable "rule_host_header_pattern_list_default" {
@@ -202,6 +204,7 @@ variable "target_map" {
       })))
       http_request_method_list = optional(list(string))
       path_pattern_list        = optional(list(string))
+      path_regex_list          = optional(list(string), []) # Whole-path regular expressions
       query_string_map = optional(map(object({
         key_pattern   = optional(string)
         value_pattern = string

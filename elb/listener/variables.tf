@@ -84,23 +84,26 @@ variable "listener_map" {
       auth_session_cookie_name                    = optional(string)
       auth_session_timeout_seconds                = optional(number)
     })))
-    alpn_policy                                            = optional(string)
-    dns_alias_enabled                                      = optional(bool)
-    dns_alias_fqdn                                         = optional(string) # Defaults to DNS name of certificate
-    dns_from_zone_key                                      = optional(string)
-    elb_key                                                = optional(string)
-    listen_port                                            = optional(number)
-    listen_protocol                                        = optional(string)
-    listen_ssl_policy                                      = optional(string)
-    mutual_authentication_ignore_client_certificate_expiry = optional(bool)
-    mutual_authentication_mode                             = optional(string)
-    mutual_authentication_trust_store_arn                  = optional(string)
-    name_append                                            = optional(string)
-    name_include_app_fields                                = optional(bool)
-    name_infix                                             = optional(bool)
-    name_prefix                                            = optional(string)
-    name_prepend                                           = optional(string)
-    name_suffix                                            = optional(string)
+    alpn_policy                                                  = optional(string)
+    dns_alias_enabled                                            = optional(bool)
+    dns_alias_fqdn                                               = optional(string) # Defaults to DNS name of certificate
+    dns_from_zone_key                                            = optional(string)
+    elb_key                                                      = optional(string)
+    listen_port                                                  = optional(number)
+    listen_protocol                                              = optional(string)
+    listen_ssl_policy                                            = optional(string)
+    mutual_authentication_ignore_client_certificate_expiry       = optional(bool)
+    mutual_authentication_mode                                   = optional(string)
+    mutual_authentication_trust_store_arn                        = optional(string)
+    routing_http_response_strict_transport_security_header_value = optional(string)
+    routing_http_response_x_content_type_options_header_value    = optional(string)
+    routing_http_response_x_frame_options_header_value           = optional(string)
+    name_append                                                  = optional(string)
+    name_include_app_fields                                      = optional(bool)
+    name_infix                                                   = optional(bool)
+    name_prefix                                                  = optional(string)
+    name_prepend                                                 = optional(string)
+    name_suffix                                                  = optional(string)
     # If condition map and listener key are both be provided -> is listener rule
     # If neither -> is listener
     rule_condition_map = optional(map(object({
@@ -110,6 +113,7 @@ variable "listener_map" {
       })))
       http_request_method_list = optional(list(string))
       path_pattern_list        = optional(list(string))
+      path_regex_list          = optional(list(string), []) # Whole-path regular expressions
       query_string_map = optional(map(object({
         key_pattern   = optional(string)
         value_pattern = string
@@ -470,13 +474,15 @@ variable "rule_condition_map_default" {
     })))
     http_request_method_list = optional(list(string))
     path_pattern_list        = optional(list(string))
+    path_regex_list          = optional(list(string), []) # Whole-path regular expressions
     query_string_map = optional(map(object({
       key_pattern   = optional(string)
       value_pattern = string
     })))
     source_ip_list = optional(list(string))
   }))
-  default = {}
+  default     = {}
+  description = "Map of condition name to condition. All conditions must match. The default ecs_app host_match uses the certificate hostname. Set host_header_pattern_list on host_match to specify hosts. An HTTPS rule with no certificate key and a nonempty host_header_pattern_list in any condition skips the default host_match and uses a certificate already on the listener."
 }
 
 variable "rule_host_header_pattern_list_default" {

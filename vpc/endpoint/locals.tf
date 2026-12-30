@@ -24,9 +24,13 @@ locals {
   create_association_x_map = {
     for v in local.create_association_1_list : v.k_all => v
   }
+  # A VPC's own endpoint_map replaces the defaults; endpoint_map_additional adds to them
+  endpoint_map_vpc = {
+    for k, v in var.vpc_map : k => v.endpoint_map == null ? merge(var.endpoint_map_free_default, var.endpoint_map_standard_default, var.endpoint_map_custom_default, v.endpoint_map_additional) : v.endpoint_map
+  }
   l0_list = flatten([
     for k, v in var.vpc_map : [
-      for k_end, v_end in v.endpoint_map == null ? merge(var.endpoint_map_free_default, var.endpoint_map_standard_default, var.endpoint_map_custom_default) : v.endpoint_map : merge(v, v_end, {
+      for k_end, v_end in local.endpoint_map_vpc[k] : merge(v, v_end, {
         k_end     = replace(k_end, "-", "_")
         k_vpc_end = replace("${k}_${k_end}", "-", "_")
       })
@@ -81,7 +85,7 @@ locals {
   output_data = {
     for k, v in var.vpc_map : k => merge(v, {
       endpoint_map = {
-        for k_end, v_end in v.endpoint_map == null ? merge(var.endpoint_map_free_default, var.endpoint_map_standard_default, var.endpoint_map_custom_default) : v.endpoint_map : k_end => merge(
+        for k_end, v_end in local.endpoint_map_vpc[k] : k_end => merge(
           {
             for k_attr, v_attr in local.lx_map[replace("${k}_${k_end}", "-", "_")] : k_attr => v_attr if !contains(["iam_policy_json"], k_attr)
           },

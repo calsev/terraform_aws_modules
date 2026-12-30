@@ -28,29 +28,16 @@ locals {
   }
   create_lambda_permission_1_map = {
     for k, v in local.lx_map : k => merge(v, {
-      name_prefix = "cognito_${k}_"
-      permission_map = {
-        create_auth_challenge          = v.lambda_arn_create_auth_challenge
-        custom_email_sender            = v.lambda_arn_custom_email_sender
-        custom_message                 = v.lambda_arn_custom_message
-        custom_sms_sender              = v.lambda_arn_custom_sms_sender
-        define_auth_challenge          = v.lambda_arn_define_auth_challenge
-        pre_authentication             = v.lambda_arn_pre_authentication
-        pre_sign_up                    = v.lambda_arn_pre_sign_up
-        pre_token_generation           = v.lambda_arn_pre_token_generation
-        post_authentication            = v.lambda_arn_post_authentication
-        post_confirmation              = v.lambda_arn_post_confirmation
-        user_migration                 = v.lambda_arn_user_migration
-        verify_auth_challenge_response = v.lambda_arn_verify_auth_challenge_response
-      }
-      source_arn = aws_cognito_user_pool.this_pool[k].arn
+      name_prefix    = "cognito_${k}_"
+      permission_map = v.lambda_trigger_map # Keys are known at plan time even when ARNs are not
+      source_arn     = aws_cognito_user_pool.this_pool[k].arn
     })
   }
   create_lambda_permission_x_map = {
     for k, v in local.create_lambda_permission_1_map : k => {
       for k_perm, arn_perm in v.permission_map : k_perm => merge(v, {
         lambda_arn = arn_perm
-      }) if arn_perm != null
+      })
     }
   }
   l0_map = {
@@ -61,7 +48,8 @@ locals {
       account_recovery_admin_priority                   = v.account_recovery_admin_priority == null ? var.pool_account_recovery_admin_priority_default : v.account_recovery_admin_priority
       account_recovery_email_priority                   = v.account_recovery_email_priority == null ? var.pool_account_recovery_email_priority_default : v.account_recovery_email_priority
       account_recovery_phone_priority                   = v.account_recovery_phone_priority == null ? var.pool_account_recovery_phone_priority_default : v.account_recovery_phone_priority
-      advanced_security_mode_enabled                    = v.advanced_security_mode_enabled == null ? var.pool_advanced_security_mode_enabled_default : v.advanced_security_mode_enabled
+      advanced_security_custom_auth_mode                = v.advanced_security_custom_auth_mode == null ? var.pool_advanced_security_custom_auth_mode_default : v.advanced_security_custom_auth_mode
+      advanced_security_mode                            = v.advanced_security_mode == null ? var.pool_advanced_security_mode_default : v.advanced_security_mode
       attribute_require_verification_before_update_list = v.attribute_require_verification_before_update_list == null ? var.pool_attribute_require_verification_before_update_list_default : v.attribute_require_verification_before_update_list
       auto_verified_attributes                          = v.auto_verified_attributes == null ? var.pool_auto_verified_attributes_default : v.auto_verified_attributes
       client_app_map                                    = v.client_app_map == null ? var.pool_client_app_map_default : v.client_app_map
@@ -74,22 +62,17 @@ locals {
       email_from_display_name                           = v.email_from_display_name == null ? var.pool_email_from_display_name_default : v.email_from_display_name
       email_reply_to_address                            = v.email_reply_to_address == null ? var.pool_email_reply_to_address_default : v.email_reply_to_address
       email_ses_key                                     = v.email_ses_key == null ? var.pool_email_ses_key_default : v.email_ses_key
-      lambda_arn_create_auth_challenge                  = v.lambda_arn_create_auth_challenge == null ? var.pool_lambda_arn_create_auth_challenge_default : v.lambda_arn_create_auth_challenge
-      lambda_arn_custom_email_sender                    = v.lambda_arn_custom_email_sender == null ? var.pool_lambda_arn_custom_email_sender_default : v.lambda_arn_custom_email_sender
-      lambda_arn_custom_message                         = v.lambda_arn_custom_message == null ? var.pool_lambda_arn_custom_message_default : v.lambda_arn_custom_message
-      lambda_arn_custom_sms_sender                      = v.lambda_arn_custom_sms_sender == null ? var.pool_lambda_arn_custom_sms_sender_default : v.lambda_arn_custom_sms_sender
-      lambda_arn_define_auth_challenge                  = v.lambda_arn_define_auth_challenge == null ? var.pool_lambda_arn_define_auth_challenge_default : v.lambda_arn_define_auth_challenge
-      lambda_arn_pre_authentication                     = v.lambda_arn_pre_authentication == null ? var.pool_lambda_arn_pre_authentication_default : v.lambda_arn_pre_authentication
-      lambda_arn_pre_sign_up                            = v.lambda_arn_pre_sign_up == null ? var.pool_lambda_arn_pre_sign_up_default : v.lambda_arn_pre_sign_up
-      lambda_arn_pre_token_generation                   = v.lambda_arn_pre_token_generation == null ? var.pool_lambda_arn_pre_token_generation_default : v.lambda_arn_pre_token_generation
-      lambda_arn_post_authentication                    = v.lambda_arn_post_authentication == null ? var.pool_lambda_arn_post_authentication_default : v.lambda_arn_post_authentication
-      lambda_arn_post_confirmation                      = v.lambda_arn_post_confirmation == null ? var.pool_lambda_arn_post_confirmation_default : v.lambda_arn_post_confirmation
-      lambda_arn_user_migration                         = v.lambda_arn_user_migration == null ? var.pool_lambda_arn_user_migration_default : v.lambda_arn_user_migration
-      lambda_arn_verify_auth_challenge_response         = v.lambda_arn_verify_auth_challenge_response == null ? var.pool_lambda_arn_verify_auth_challenge_response_default : v.lambda_arn_verify_auth_challenge_response
       lambda_kms_key_arn                                = v.lambda_kms_key_arn == null ? var.pool_lambda_kms_key_arn_default : v.lambda_kms_key_arn
+      lambda_pre_token_generation_version               = v.lambda_pre_token_generation_version == null ? var.pool_lambda_pre_token_generation_version_default : v.lambda_pre_token_generation_version
+      lambda_trigger_map                                = merge(var.pool_lambda_trigger_map_default, v.lambda_trigger_map == null ? {} : v.lambda_trigger_map)
       mfa_configuration                                 = v.mfa_configuration == null ? var.pool_mfa_configuration_default : v.mfa_configuration
+      mfa_email_enabled                                 = v.mfa_email_enabled == null ? var.pool_mfa_email_enabled_default : v.mfa_email_enabled
+      mfa_email_message_template                        = v.mfa_email_message_template == null ? var.pool_mfa_email_message_template_default : v.mfa_email_message_template
+      mfa_email_subject                                 = v.mfa_email_subject == null ? var.pool_mfa_email_subject_default : v.mfa_email_subject
+      mfa_sms_message_template                          = v.mfa_sms_message_template == null ? var.pool_mfa_sms_message_template_default : v.mfa_sms_message_template
       mfa_software_token_enabled                        = v.mfa_software_token_enabled == null ? var.pool_mfa_software_token_enabled_default : v.mfa_software_token_enabled
       only_admin_create_user                            = v.only_admin_create_user == null ? var.pool_only_admin_create_user_default : v.only_admin_create_user
+      password_history_size                             = v.password_history_size == null ? var.pool_password_history_size_default : v.password_history_size
       password_minimum_length                           = v.password_minimum_length == null ? var.pool_password_minimum_length_default : v.password_minimum_length
       password_require_lowercase                        = v.password_require_lowercase == null ? var.pool_password_require_lowercase_default : v.password_require_lowercase
       password_require_numbers                          = v.password_require_numbers == null ? var.pool_password_require_numbers_default : v.password_require_numbers
@@ -98,6 +81,8 @@ locals {
       password_temporary_validity_days                  = v.password_temporary_validity_days == null ? var.pool_password_temporary_validity_days_default : v.password_temporary_validity_days
       schema_map                                        = v.schema_map == null ? var.pool_schema_map_default : v.schema_map
       sign_in_allowed_first_auth_factor_list            = v.sign_in_allowed_first_auth_factor_list == null ? var.pool_sign_in_allowed_first_auth_factor_list_default : v.sign_in_allowed_first_auth_factor_list
+      sms_configuration                                 = v.sms_configuration == null ? var.pool_sms_configuration_default : v.sms_configuration
+      tier                                              = v.tier == null ? var.pool_tier_default : v.tier
       username_alias_attribute_list                     = v.username_alias_attribute_list == null ? var.pool_username_alias_attribute_list_default : v.username_alias_attribute_list
       username_attribute_list                           = v.username_attribute_list == null ? var.pool_username_attribute_list_default : v.username_attribute_list
       username_case_sensitive                           = v.username_case_sensitive == null ? var.pool_username_case_sensitive_default : v.username_case_sensitive
@@ -120,37 +105,25 @@ locals {
           verified_phone_number = local.l1_map[k].account_recovery_phone_priority
         },
       )
-      acm_certificate_key              = local.l1_map[k].dns_from_zone_key == null ? null : "${local.l1_map[k].dns_subdomain_key}.${local.l1_map[k].dns_from_zone_key}"
-      email_ses_configuration_set_name = local.l1_map[k].email_ses_key == null ? null : var.ses_data_map[local.l1_map[k].email_ses_key].configuration_set_name
-      email_ses_identity_arn           = local.l1_map[k].email_ses_key == null ? null : var.ses_data_map[local.l1_map[k].email_ses_key].identity_arn
-      invite_email_subject             = v.invite_email_subject == null ? var.pool_invite_email_subject_default == null ? "You are invited to ${local.l1_map[k].email_from_display_name}" : var.pool_invite_email_subject_default : v.invite_email_subject
-      invite_email_message_template    = v.invite_email_message_template == null ? var.pool_invite_email_message_template_default == null ? "Your username is {username} and your temporary password is {####}. This password is valid for only ${local.l1_map[k].password_temporary_validity_days} days and must be changed on first login." : v.var.pool_invite_email_message_template_default : v.invite_email_message_template
-      invite_sms_message_template      = v.invite_sms_message_template == null ? var.pool_invite_sms_message_template_default == null ? "You are invited to ${local.l1_map[k].email_from_display_name}. Your username is {username} and your password is {####} but must be changed on first login within ${local.l1_map[k].password_temporary_validity_days} days." : var.pool_invite_sms_message_template_default : v.invite_sms_message_template
-      lambda_has_config = local.l1_map[k].lambda_arn_create_auth_challenge != null || (
-        local.l1_map[k].lambda_arn_custom_email_sender != null || (
-          local.l1_map[k].lambda_arn_custom_message != null || (
-            local.l1_map[k].lambda_arn_custom_sms_sender != null || (
-              local.l1_map[k].lambda_arn_define_auth_challenge != null || (
-                local.l1_map[k].lambda_arn_pre_authentication != null || (
-                  local.l1_map[k].lambda_arn_pre_sign_up != null || (
-                    local.l1_map[k].lambda_arn_pre_token_generation != null || (
-                      local.l1_map[k].lambda_arn_post_authentication != null || (
-                        local.l1_map[k].lambda_arn_post_confirmation != null || (
-                          local.l1_map[k].lambda_arn_user_migration != null || (
-                            local.l1_map[k].lambda_arn_verify_auth_challenge_response != null || (
-                              local.l1_map[k].lambda_kms_key_arn != null
-                            )
-                          )
-                        )
-                      )
-                    )
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
+      acm_certificate_key                       = local.l1_map[k].dns_from_zone_key == null ? null : "${local.l1_map[k].dns_subdomain_key}.${local.l1_map[k].dns_from_zone_key}"
+      email_ses_configuration_set_name          = local.l1_map[k].email_ses_key == null ? null : var.ses_data_map[local.l1_map[k].email_ses_key].configuration_set_name
+      email_ses_identity_arn                    = local.l1_map[k].email_ses_key == null ? null : var.ses_data_map[local.l1_map[k].email_ses_key].identity_arn
+      invite_email_subject                      = v.invite_email_subject == null ? var.pool_invite_email_subject_default == null ? "You are invited to ${local.l1_map[k].email_from_display_name}" : var.pool_invite_email_subject_default : v.invite_email_subject
+      invite_email_message_template             = v.invite_email_message_template == null ? var.pool_invite_email_message_template_default == null ? "Your username is {username} and your temporary password is {####}. This password is valid for only ${local.l1_map[k].password_temporary_validity_days} days and must be changed on first login." : var.pool_invite_email_message_template_default : v.invite_email_message_template
+      invite_sms_message_template               = v.invite_sms_message_template == null ? var.pool_invite_sms_message_template_default == null ? "You are invited to ${local.l1_map[k].email_from_display_name}. Your username is {username} and your password is {####} but must be changed on first login within ${local.l1_map[k].password_temporary_validity_days} days." : var.pool_invite_sms_message_template_default : v.invite_sms_message_template
+      lambda_arn_create_auth_challenge          = lookup(local.l1_map[k].lambda_trigger_map, "create_auth_challenge", null)
+      lambda_arn_custom_email_sender            = lookup(local.l1_map[k].lambda_trigger_map, "custom_email_sender", null)
+      lambda_arn_custom_message                 = lookup(local.l1_map[k].lambda_trigger_map, "custom_message", null)
+      lambda_arn_custom_sms_sender              = lookup(local.l1_map[k].lambda_trigger_map, "custom_sms_sender", null)
+      lambda_arn_define_auth_challenge          = lookup(local.l1_map[k].lambda_trigger_map, "define_auth_challenge", null)
+      lambda_arn_pre_authentication             = lookup(local.l1_map[k].lambda_trigger_map, "pre_authentication", null)
+      lambda_arn_pre_sign_up                    = lookup(local.l1_map[k].lambda_trigger_map, "pre_sign_up", null)
+      lambda_arn_pre_token_generation           = lookup(local.l1_map[k].lambda_trigger_map, "pre_token_generation", null)
+      lambda_arn_post_authentication            = lookup(local.l1_map[k].lambda_trigger_map, "post_authentication", null)
+      lambda_arn_post_confirmation              = lookup(local.l1_map[k].lambda_trigger_map, "post_confirmation", null)
+      lambda_arn_user_migration                 = lookup(local.l1_map[k].lambda_trigger_map, "user_migration", null)
+      lambda_arn_verify_auth_challenge_response = lookup(local.l1_map[k].lambda_trigger_map, "verify_auth_challenge_response", null)
+      lambda_has_config                         = length(local.l1_map[k].lambda_trigger_map) > 0 || local.l1_map[k].lambda_kms_key_arn != null
       schema_map = {
         for k_schema, v_schema in local.l1_map[k].schema_map : k_schema => {
           data_type         = v_schema.data_type == null ? var.pool_schema_data_type_default : v_schema.data_type

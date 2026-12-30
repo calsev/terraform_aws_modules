@@ -20,6 +20,17 @@ variable "log_retention_days" {
   default = 7
 }
 
+variable "build_basic_code_star_connection" {
+  type = object({
+    connection_arn = string
+    policy_map = map(object({
+      iam_policy_arn = string
+    }))
+  })
+  default     = null
+  description = "The source connection the basic build role may use, so builds on it can clone a CODEBUILD_CLONE_REF source. Pass the connection's data from ci_cd/remote/account."
+}
+
 variable "bucket_log_target_bucket_name_default" {
   type    = string
   default = null

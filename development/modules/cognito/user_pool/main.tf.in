@@ -31,6 +31,13 @@ resource "aws_cognito_user_pool" "this_pool" {
     reply_to_email_address = each.value.email_reply_to_address
     source_arn             = each.value.email_ses_identity_arn
   }
+  dynamic "email_mfa_configuration" {
+    for_each = each.value.mfa_email_enabled ? { this = {} } : {}
+    content {
+      message = each.value.mfa_email_message_template
+      subject = each.value.mfa_email_subject
+    }
+  }
   email_verification_message = null # Conflicts with verification_message_template
   email_verification_subject = null # Conflicts with verification_message_template
   dynamic "lambda_config" {
@@ -38,17 +45,17 @@ resource "aws_cognito_user_pool" "this_pool" {
     content {
       create_auth_challenge = each.value.lambda_arn_create_auth_challenge
       dynamic "custom_email_sender" {
-        for_each = each.value.lambda_arn_custom_email_sender == null ? {} : { this = {} }
+        for_each = contains(keys(each.value.lambda_trigger_map), "custom_email_sender") ? { this = {} } : {}
         content {
-          lambda_arn     = each.value.lambda_arn_custom_email_sender
+          lambda_arn     = each.value.lambda_trigger_map["custom_email_sender"]
           lambda_version = "V1_0"
         }
       }
       custom_message = each.value.lambda_arn_custom_message
       dynamic "custom_sms_sender" {
-        for_each = each.value.lambda_arn_custom_sms_sender == null ? {} : { this = {} }
+        for_each = contains(keys(each.value.lambda_trigger_map), "custom_sms_sender") ? { this = {} } : {}
         content {
-          lambda_arn     = each.value.lambda_arn_custom_sms_sender
+          lambda_arn     = each.value.lambda_trigger_map["custom_sms_sender"]
           lambda_version = "V1_0"
         }
       }
@@ -57,22 +64,37 @@ resource "aws_cognito_user_pool" "this_pool" {
       pre_authentication             = each.value.lambda_arn_pre_authentication
       pre_sign_up                    = each.value.lambda_arn_pre_sign_up
       pre_token_generation           = each.value.lambda_arn_pre_token_generation
+      dynamic "pre_token_generation_config" {
+        for_each = each.value.lambda_pre_token_generation_version == null ? {} : { this = {} }
+        content {
+          lambda_arn     = each.value.lambda_arn_pre_token_generation
+          lambda_version = each.value.lambda_pre_token_generation_version
+        }
+      }
       post_authentication            = each.value.lambda_arn_post_authentication
       post_confirmation              = each.value.lambda_arn_post_confirmation
       user_migration                 = each.value.lambda_arn_user_migration
       verify_auth_challenge_response = each.value.lambda_arn_verify_auth_challenge_response
     }
   }
+  lifecycle {
+    precondition {
+      condition     = each.value.lambda_pre_token_generation_version == null || contains(keys(each.value.lambda_trigger_map), "pre_token_generation")
+      error_message = "Pool ${each.key} sets an event version for the pre_token_generation trigger but not the trigger"
+    }
+  }
   mfa_configuration = each.value.mfa_configuration
   name              = each.value.name_effective
   password_policy {
     minimum_length                   = each.value.password_minimum_length
+    password_history_size            = each.value.password_history_size
     require_lowercase                = each.value.password_require_lowercase
     require_numbers                  = each.value.password_require_numbers
     require_symbols                  = each.value.password_require_symbols
     require_uppercase                = each.value.password_require_uppercase
     temporary_password_validity_days = each.value.password_temporary_validity_days
   }
+  region = var.std_map.aws_region_name
   dynamic "schema" {
     for_each = each.value.schema_map
     content {
@@ -100,8 +122,15 @@ resource "aws_cognito_user_pool" "this_pool" {
   sign_in_policy {
     allowed_first_auth_factors = each.value.sign_in_allowed_first_auth_factor_list
   }
-  sms_authentication_message = null # TODO
-  # sms_configuration # TODO
+  sms_authentication_message = each.value.mfa_sms_message_template
+  dynamic "sms_configuration" {
+    for_each = each.value.sms_configuration == null ? {} : { this = each.value.sms_configuration }
+    content {
+      external_id    = sms_configuration.value.external_id
+      sns_caller_arn = sms_configuration.value.iam_role_arn
+      sns_region     = sms_configuration.value.sns_region_name
+    }
+  }
   sms_verification_message = null # Conflicts with verification_message_template
   software_token_mfa_configuration {
     enabled = each.value.mfa_software_token_enabled
@@ -112,8 +141,15 @@ resource "aws_cognito_user_pool" "this_pool" {
     attributes_require_verification_before_update = each.value.attribute_require_verification_before_update_list
   }
   user_pool_add_ons {
-    advanced_security_mode = each.value.advanced_security_mode_enabled ? "ENFORCED" : "OFF" # AUDIT?
+    dynamic "advanced_security_additional_flows" {
+      for_each = each.value.advanced_security_custom_auth_mode == null ? {} : { this = {} }
+      content {
+        custom_auth_mode = each.value.advanced_security_custom_auth_mode
+      }
+    }
+    advanced_security_mode = each.value.advanced_security_mode
   }
+  user_pool_tier = each.value.tier
   username_configuration {
     case_sensitive = each.value.username_case_sensitive
   }
@@ -127,6 +163,8 @@ resource "aws_cognito_user_pool" "this_pool" {
   }
   web_authn_configuration {
     relying_party_id = each.value.web_auth_relying_party_id
+    # The provider has no factor_configuration yet (hashicorp/terraform-provider-aws#48388).
+    # It is set by hand: see "Passkeys count as two factors" in common/tool/docs/sign_in.md
     user_verification = each.value.web_auth_user_verification_required ? "required" : "preferred"
   }
 }

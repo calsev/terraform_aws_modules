@@ -1,5 +1,82 @@
 # Changelog
 
+## 0.169.0
+
+### New modules
+
+* Announcement email app (SES sending events through an encrypted SNS topic to SQS)
+* Batch blue/green compute
+* Batch counter (consumable resource)
+* Batch job queue
+* CI/CD Terraform apply gate
+* EventBridge Scheduler schedule and schedule group
+
+### General
+
+* All modules require AWS provider 6.20 and Terraform 1.4 (RDS instance and announcement email 1.9); Batch job and counter also use awscc
+* ECS task, Batch job and CodeDeploy group failure alerts move to shared monitoring-stack rules (monitor_data.failure_alert); per-resource alert inputs are removed and outputs check the shared rules exist
+* ECS app runs one-off tasks before and after the service deploy (pre_deploy_task_map, post_deploy_task_map), optionally after old tasks drain (wait_for_old_tasks)
+* ECS app CodeDeploy deploys register a task definition pinned to the published image digest and tag the released image deployed-*; deploy_producer lets a deploy-only pipeline follow another's release
+* ECS app takes per-target rule_condition_map; an HTTPS rule with explicit hosts and no certificate reuses the listener's certificate
+* Image build and static web pipelines wait at a Terraform apply gate in environments starting with st or pr
+* Image build can export the published digest (export_deploy_digest); builds in environments starting with st pin per-arch digests and add an ImageComplete stage
+* CI/CD pipe takes execution_mode, per-action run_order and push file path filters; approval actions get no namespace
+* CI/CD account basic build role can use a source connection (build_basic_code_star_connection)
+* ECR repo protect_deployed_images keeps deployed-* images; default lifecycle tag rules drop the per-environment tags; scan on push is left to registry scan rules
+* ECS clusters enable Container Insights only in environments starting with pr (container_insights_disabled_cluster_keys opts out); account default mode is disabled
+* ECS EC2 instances skip detailed monitoring, and the CloudWatch agent in environments starting with dev or st; instance template takes cloudwatch_agent_metrics_enabled
+* CloudWatch ECS agent config drops the unused io_time and tcp_established metrics
+* Batch compute can skip its own job queue (job_queue_enabled) and takes per-item detailed monitoring and CloudWatch agent settings
+* Batch job takes counters (consumable_resource_map, counter_total), retry attempts and a log group; outputs job_definition_arn_latest
+* Cognito user pool Lambda triggers are set by lambda_trigger_map, replacing the lambda_arn_* inputs; pre-token-generation event version
+* Cognito user pool takes email MFA, SMS MFA message and configuration, password history, tier and advanced security mode, replacing advanced_security_mode_enabled
+* OpenVPN instance backs up its server hourly to S3 under its own KMS key and restores at boot (backup_migrate_script)
+* OpenVPN behind a network load balancer forwards only UDP 1194, admitting the load balancer only; admin web and API listener inputs removed
+* RDS instance alarm thresholds come from the instance class (db_instance_class_map) and allocated storage; adds connections, replication slot lag and transaction ID age alarms, drops IOPS alarms
+* RDS instance class defaults to db.t4g.small
+* DocumentDB cluster alarms for CPU, freeable memory and volume IOPS
+* Alarm maps pass datapoints to trigger and missing-data treatment
+* DynamoDB on-demand tables get only their own alarms
+* ELB listeners take HSTS, content type and frame options response headers; load balancer attaches more certificates (attached_certificate_key_list)
+* Listener rule conditions take path_regex_list, and rules are checked against the AWS limit of 5 condition values
+* WAF ACL rules can match an earlier count rule's label or a URI path regex, and exclude hand-edited exemption IP sets; headers and query arguments can be redacted from logs
+* VPC endpoints: no standard interface endpoints by default; endpoint_map_additional adds endpoints to one VPC
+* SNS topic can allow CloudWatch alarms and an SES configuration set to publish; subscriptions take a dead-letter queue
+* SES configuration set event destinations can be SNS topics
+* KMS key takes allow_cognito per key and an SNS topic SES may use it for
+* S3 bucket deny_object_write_map lets only named roles write or delete given objects
+* CDN domains can answer CORS preflight (response_cors_preflight_enabled)
+* SQS dead-letter queue takes max message size and retention hours
+* SM secret's Terraform version carries its own TerraformInitial label, so a recreation never moves AWSCURRENT
+* Secret and SSM access no longer grants account-wide reads; secret rotation grants GetRandomPassword itself
+* Log group policies cover the log group ARN as well as its streams
+* IAM role outputs iam_role_arn once its policies are attached; Batch IAM creates the Spot and Spot Fleet service-linked roles
+* Resource policy statements for access resources and SNS topics take an explicit action_list
+* Common: a workspace named for an environment takes no name suffix; other workspaces are copies named apart (workspace input)
+* AWS account alerts turn off CloudTrail Insights, and alert topics allow CloudWatch alarms
+* Timestream InfluxDB uses one parameter group default everywhere and outputs a read policy for its auth secret
+* ElastiCache user updates wait up to 15 minutes
+* Terraform tests for ECS app and task, image build, pipe, deploy group, Batch, Cognito, ELB, WAF, RDS, S3, SNS, secrets and others
+* Bump pex and packaging for Lambda layer builds
+* Bump deps for ECR mirror
+
+### Bugfix
+
+* Batch compute honors instance_allocation_strategy
+* CDN response header policy headers and custom header overrides
+* CI/CD build S3 cache location
+* CodePipeline can drop a push file path filter
+* Cognito invite email message template default
+* ELB listener rule query string conditions
+* KMS key Cognito statement no longer follows allow_cloudtrail
+* Lambda function ephemeral storage defaults to 512 MiB, which CreateFunction requires
+* Instance template quotes user data commands, so ": " and " #" no longer break cloud-init
+* ECS dashboard reads EC2 metrics at their 5-minute period
+* ECR mirror trigger passes the task role, and the ECS start-task policy allows tagging at RunTask
+* S3 bucket lifecycle expires delete markers without expiration days
+* Lambda apps set their own log level under the Lambda runtime
+* Backup plan copy action plans when its destination vault is created in the same apply
+
 ## 0.168.0
 
 ### New modules

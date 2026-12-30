@@ -123,7 +123,7 @@ locals {
               }
             ]
           ]
-          period  = 60
+          period  = v_metric.namespace == "AWS/EC2" ? 300 : 60 # ECS instances publish EC2 metrics every 5 minutes
           region  = var.std_map.aws_region_name
           stacked = false
           title   = v_metric.title

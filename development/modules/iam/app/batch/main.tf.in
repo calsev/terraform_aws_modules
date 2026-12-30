@@ -29,3 +29,12 @@ module "batch_spot_fleet_role" {
   }
   std_map = var.std_map
 }
+
+module "spot_service_linked_roles" {
+  source = "../../../iam/role/service_linked"
+  service_map = {
+    spot      = {}
+    spotfleet = {}
+  }
+  std_map = var.std_map
+}

@@ -1,0 +1,1 @@
+{{ version.tf(terraform_min="1.9") }}

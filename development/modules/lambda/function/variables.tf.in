@@ -77,7 +77,7 @@ variable "function_environment_variable_map_default" {
 
 variable "function_ephemeral_storage_mib_default" {
   type        = number
-  default     = null
+  default     = 512
   description = "Must be >= 512 if using an image or an s3 package"
 }
 

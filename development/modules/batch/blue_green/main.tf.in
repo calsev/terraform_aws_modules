@@ -1,0 +1,34 @@
+{% set exclude = ["image_id", "instance_type", "job_queue_enabled"] %}
+# Blue/green shared Batch compute: per queue key, one CE per enabled slot (blue,
+# green), keyed <key>_<slot>, behind one stable job queue that targets the active
+# slot's CE. Both slots of a queue have its one instance type, so a slot switch
+# never changes job sizing. Each slot has its own pinned AMI and can override
+# allocation, detailed monitoring and CloudWatch agent startup.
+#
+# Invariant, not enforced (Terraform cannot see the previous apply's values): never
+# change the AMI or an override of a slot that is active before or after
+# the apply. Each change replaces its CE, so update only a drained standby and
+# switch the queue in a later apply. Changing a queue's instance_type replaces
+# both its CEs: add a new queue key instead.
+module "compute" {
+  source = "../compute"
+  {{ batch.compute_map_item(exclude=exclude) }}
+  compute_job_queue_enabled_default = false
+  compute_map                       = local.compute_map
+  iam_data                          = var.iam_data
+  monitor_data                      = var.monitor_data
+  {{ name.map_item() }}
+  std_map = var.std_map
+  {{ vpc.map_item() }}
+}
+
+module "queue" {
+  source = "../queue"
+  {{ name.map_item() }}
+  queue_map = {
+    for k, v in local.l1_map : k => {
+      compute_environment_arn = module.compute.data[v.compute_key_active].batch_compute_environment_arn
+    }
+  }
+  std_map = var.std_map
+}

@@ -22,13 +22,11 @@ locals {
           for secret_name in local.l1_map[k].sm_secret_name_list :
           "arn:${var.std_map.iam_partition}:${local.l2_map[k].service_name}:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:secret:${secret_name}*"
         ]
-        star = ["*"]
         } : {
         parameter = [
           for param_name in local.l1_map[k].ssm_param_name_list :
           "arn:${var.std_map.iam_partition}:${local.l2_map[k].service_name}:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:parameter/${param_name}"
         ]
-        star = ["*"]
       }
     }
   }

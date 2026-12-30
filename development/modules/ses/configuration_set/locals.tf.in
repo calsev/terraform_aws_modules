@@ -48,9 +48,10 @@ locals {
         arn                    = aws_sesv2_configuration_set.this_config[k].arn
         configuration_set_name = aws_sesv2_configuration_set.this_config[k].configuration_set_name
         destination_map = {
-          for k_dest, v_dest in v.destination_map : k_dest => merge(v_dest, {
-            destination_id = aws_sesv2_configuration_set_event_destination.destination["${k}_${k_dest}"].id
-          })
+          for k_dest, v_dest in v.destination_map : k_dest => merge(
+            { for k_attr, v_attr in v_dest : k_attr => v_attr if k_attr != "sns_topic_arn" || v_attr != null },
+            { destination_id = aws_sesv2_configuration_set_event_destination.destination["${k}_${k_dest}"].id },
+          )
         }
       },
     )

@@ -50,7 +50,7 @@ locals {
         diskio = {
           measurement = [
             "iops_in_progress",
-            "io_time",
+            # "io_time", # No alarm or dashboard reads it (infrastructure/doc/COST.md)
             # "read_bytes", # Use AWS/EC2 EBSReadBytes
             # "read_time", # Use AWS/EBS VolumeTotalReadTime
             # "reads", # Use AWS/EC2 EBSReadOps
@@ -84,7 +84,7 @@ locals {
         # }
         netstat = {
           measurement = [
-            "tcp_established",
+            # "tcp_established", # No alarm or dashboard reads it (infrastructure/doc/COST.md)
             "tcp_time_wait",
           ]
           metrics_collection_interval = 60

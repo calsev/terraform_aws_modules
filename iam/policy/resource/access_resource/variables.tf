@@ -4,7 +4,8 @@ variable "service_name" {
 
 variable "sid_map" {
   type = map(object({
-    access = string
+    access      = string
+    action_list = optional(list(string))
     condition_map = map(object({
       test       = string
       value_list = list(string)

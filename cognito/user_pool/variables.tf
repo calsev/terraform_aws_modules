@@ -128,7 +128,8 @@ variable "pool_map" {
     account_recovery_admin_priority                   = optional(number)
     account_recovery_email_priority                   = optional(number)
     account_recovery_phone_priority                   = optional(number)
-    advanced_security_mode_enabled                    = optional(bool)
+    advanced_security_custom_auth_mode                = optional(string)
+    advanced_security_mode                            = optional(string)
     attribute_require_verification_before_update_list = optional(list(string))
     auto_verified_attributes                          = optional(list(string))
     client_app_map = optional(map(object({
@@ -171,22 +172,12 @@ variable "pool_map" {
       name_suffix             = optional(string)
       precedence              = optional(number)
     })))
-    invite_email_message_template             = optional(string)
-    invite_email_subject                      = optional(string)
-    invite_sms_message_template               = optional(string)
-    lambda_arn_create_auth_challenge          = optional(string)
-    lambda_arn_custom_email_sender            = optional(string)
-    lambda_arn_custom_message                 = optional(string)
-    lambda_arn_custom_sms_sender              = optional(string)
-    lambda_arn_define_auth_challenge          = optional(string)
-    lambda_arn_pre_authentication             = optional(string)
-    lambda_arn_pre_sign_up                    = optional(string)
-    lambda_arn_pre_token_generation           = optional(string)
-    lambda_arn_post_authentication            = optional(string)
-    lambda_arn_post_confirmation              = optional(string)
-    lambda_arn_user_migration                 = optional(string)
-    lambda_arn_verify_auth_challenge_response = optional(string)
-    lambda_kms_key_arn                        = optional(string)
+    invite_email_message_template       = optional(string)
+    invite_email_subject                = optional(string)
+    invite_sms_message_template         = optional(string)
+    lambda_kms_key_arn                  = optional(string)
+    lambda_pre_token_generation_version = optional(string)
+    lambda_trigger_map                  = optional(map(string)) # Trigger name => Lambda ARN
     log_map = optional(map(object({
       event_source        = optional(string)
       log_level           = optional(string)
@@ -195,6 +186,10 @@ variable "pool_map" {
       s3_bucket_key       = optional(string)
     })))
     mfa_configuration                = optional(string)
+    mfa_email_enabled                = optional(bool)
+    mfa_email_message_template       = optional(string)
+    mfa_email_subject                = optional(string)
+    mfa_sms_message_template         = optional(string)
     mfa_software_token_enabled       = optional(bool)
     name_append                      = optional(string)
     name_include_app_fields          = optional(bool)
@@ -203,6 +198,7 @@ variable "pool_map" {
     name_prepend                     = optional(string)
     name_suffix                      = optional(string)
     only_admin_create_user           = optional(bool)
+    password_history_size            = optional(number)
     password_minimum_length          = optional(number)
     password_require_lowercase       = optional(bool)
     password_require_numbers         = optional(bool)
@@ -220,18 +216,32 @@ variable "pool_map" {
       string_length_min = optional(number)
     })))
     sign_in_allowed_first_auth_factor_list = optional(list(string))
-    username_attribute_list                = optional(list(string))
-    username_alias_attribute_list          = optional(list(string))
-    username_case_sensitive                = optional(bool)
-    verify_confirm_with_link               = optional(bool)
-    verify_email_message_by_code_template  = optional(string)
-    verify_email_message_by_link_template  = optional(string)
-    verify_email_message_by_code_subject   = optional(string)
-    verify_email_message_by_link_subject   = optional(string)
-    verify_sms_message_template            = optional(string)
-    web_auth_relying_party_id              = optional(string)
-    web_auth_user_verification_required    = optional(string)
+    sms_configuration = optional(object({
+      external_id     = string
+      iam_role_arn    = string
+      sns_region_name = optional(string)
+    }))
+    tier                                  = optional(string)
+    username_attribute_list               = optional(list(string))
+    username_alias_attribute_list         = optional(list(string))
+    username_case_sensitive               = optional(bool)
+    verify_confirm_with_link              = optional(bool)
+    verify_email_message_by_code_template = optional(string)
+    verify_email_message_by_link_template = optional(string)
+    verify_email_message_by_code_subject  = optional(string)
+    verify_email_message_by_link_subject  = optional(string)
+    verify_sms_message_template           = optional(string)
+    web_auth_relying_party_id             = optional(string)
+    web_auth_user_verification_required   = optional(string)
   }))
+  validation {
+    condition     = alltrue([for v in var.pool_map : v.lambda_trigger_map == null ? true : length(setsubtract(keys(v.lambda_trigger_map), ["create_auth_challenge", "custom_email_sender", "custom_message", "custom_sms_sender", "define_auth_challenge", "post_authentication", "post_confirmation", "pre_authentication", "pre_sign_up", "pre_token_generation", "user_migration", "verify_auth_challenge_response"])) == 0])
+    error_message = "Trigger names must be among create_auth_challenge, custom_email_sender, custom_message, custom_sms_sender, define_auth_challenge, post_authentication, post_confirmation, pre_authentication, pre_sign_up, pre_token_generation, user_migration, verify_auth_challenge_response"
+  }
+  validation {
+    condition     = alltrue(flatten([for v in var.pool_map : v.lambda_trigger_map == null ? [] : [for arn in values(v.lambda_trigger_map) : arn != null]]))
+    error_message = "Trigger ARNs must not be null; omit the trigger instead"
+  }
 }
 
 variable "pool_account_recovery_admin_priority_default" {
@@ -252,9 +262,23 @@ variable "pool_account_recovery_phone_priority_default" {
   description = "Set to null to disable email recovery"
 }
 
-variable "pool_advanced_security_mode_enabled_default" {
-  type    = bool
-  default = true
+variable "pool_advanced_security_custom_auth_mode_default" {
+  type        = string
+  default     = null
+  description = "Threat protection for custom authentication. Null declares nothing: a mode already set on the pool stays."
+  validation {
+    condition     = var.pool_advanced_security_custom_auth_mode_default == null ? true : contains(["AUDIT", "ENFORCED"], var.pool_advanced_security_custom_auth_mode_default)
+    error_message = "Invalid custom authentication security mode"
+  }
+}
+
+variable "pool_advanced_security_mode_default" {
+  type    = string
+  default = "ENFORCED"
+  validation {
+    condition     = contains(["AUDIT", "ENFORCED", "OFF"], var.pool_advanced_security_mode_default)
+    error_message = "Invalid advanced security mode"
+  }
 }
 
 variable "pool_attribute_require_verification_before_update_list_default" {
@@ -384,69 +408,33 @@ variable "pool_invite_sms_message_template_default" {
   }
 }
 
-variable "pool_lambda_arn_create_auth_challenge_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_custom_email_sender_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_custom_message_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_custom_sms_sender_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_define_auth_challenge_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_post_authentication_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_post_confirmation_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_pre_authentication_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_pre_sign_up_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_pre_token_generation_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_user_migration_default" {
-  type    = string
-  default = null
-}
-
-variable "pool_lambda_arn_verify_auth_challenge_response_default" {
-  type    = string
-  default = null
-}
-
 variable "pool_lambda_kms_key_arn_default" {
   type    = string
   default = null
+}
+
+variable "pool_lambda_pre_token_generation_version_default" {
+  type        = string
+  default     = null
+  description = "Event version of the pre_token_generation trigger, whose ARN is in the trigger map. Null declares none: Cognito uses V1_0, or keeps a version already set on the pool."
+  validation {
+    condition     = var.pool_lambda_pre_token_generation_version_default == null ? true : contains(["V1_0", "V2_0", "V3_0"], var.pool_lambda_pre_token_generation_version_default)
+    error_message = "Invalid event version"
+  }
+}
+
+variable "pool_lambda_trigger_map_default" {
+  type        = map(string)
+  default     = {}
+  description = "Trigger name => Lambda ARN. Merged under each pool's lambda_trigger_map. Keys must be literals so they are known at plan time."
+  validation {
+    condition     = length(setsubtract(keys(var.pool_lambda_trigger_map_default), ["create_auth_challenge", "custom_email_sender", "custom_message", "custom_sms_sender", "define_auth_challenge", "post_authentication", "post_confirmation", "pre_authentication", "pre_sign_up", "pre_token_generation", "user_migration", "verify_auth_challenge_response"])) == 0
+    error_message = "Trigger names must be among create_auth_challenge, custom_email_sender, custom_message, custom_sms_sender, define_auth_challenge, post_authentication, post_confirmation, pre_authentication, pre_sign_up, pre_token_generation, user_migration, verify_auth_challenge_response"
+  }
+  validation {
+    condition     = alltrue([for v in values(var.pool_lambda_trigger_map_default) : v != null])
+    error_message = "Trigger ARNs must not be null; omit the trigger instead"
+  }
 }
 
 variable "pool_log_map_default" {
@@ -485,6 +473,38 @@ variable "pool_mfa_configuration_default" {
   }
 }
 
+variable "pool_mfa_email_enabled_default" {
+  type        = bool
+  default     = false
+  description = "Controls whether the module declares email MFA. The provider retains an existing email MFA configuration when the block is omitted."
+}
+
+variable "pool_mfa_email_message_template_default" {
+  type        = string
+  default     = null
+  description = "Used only with email MFA enabled. Null uses Cognito's message."
+  validation {
+    condition     = var.pool_mfa_email_message_template_default == null ? true : strcontains(var.pool_mfa_email_message_template_default, "{####}")
+    error_message = "Template must contain placeholder for code"
+  }
+}
+
+variable "pool_mfa_email_subject_default" {
+  type        = string
+  default     = null
+  description = "Used only with email MFA enabled. Null uses Cognito's subject."
+}
+
+variable "pool_mfa_sms_message_template_default" {
+  type        = string
+  default     = null
+  description = "Must be less than 140 characters. Null uses Cognito's message."
+  validation {
+    condition     = var.pool_mfa_sms_message_template_default == null ? true : strcontains(var.pool_mfa_sms_message_template_default, "{####}")
+    error_message = "Template must contain placeholder for code"
+  }
+}
+
 variable "pool_mfa_software_token_enabled_default" {
   type    = bool
   default = true
@@ -493,6 +513,12 @@ variable "pool_mfa_software_token_enabled_default" {
 variable "pool_only_admin_create_user_default" {
   type    = bool
   default = true
+}
+
+variable "pool_password_history_size_default" {
+  type        = number
+  default     = null
+  description = "How many previous passwords a user cannot reuse"
 }
 
 variable "pool_password_minimum_length_default" {
@@ -593,6 +619,26 @@ variable "pool_sign_in_allowed_first_auth_factor_list_default" {
   validation {
     condition     = length(setsubtract(toset(var.pool_sign_in_allowed_first_auth_factor_list_default), toset(["EMAIL_OTP", "PASSWORD", "SMS_OTP", "WEB_AUTHN"]))) == 0
     error_message = "Invalid first factors"
+  }
+}
+
+variable "pool_sms_configuration_default" {
+  type = object({
+    external_id     = string
+    iam_role_arn    = string
+    sns_region_name = optional(string)
+  })
+  default     = null
+  description = "The role Cognito assumes to send SMS, needed for SMS MFA. Null declares nothing: a configuration already set on the pool stays."
+}
+
+variable "pool_tier_default" {
+  type        = string
+  default     = null
+  description = "Null declares nothing: the pool keeps its tier, and a new pool gets Cognito's default."
+  validation {
+    condition     = var.pool_tier_default == null ? true : contains(["ESSENTIALS", "LITE", "PLUS"], var.pool_tier_default)
+    error_message = "Invalid tier"
   }
 }
 

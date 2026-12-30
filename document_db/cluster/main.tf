@@ -55,6 +55,13 @@ resource "aws_docdb_cluster" "this_cluster" {
   vpc_security_group_ids = each.value.vpc_security_group_id_list
 }
 
+module "alarm" {
+  source               = "../../cw/metric_alarm"
+  alarm_map            = local.create_alarm_x_map
+  name_prepend_default = "doc_db_cluster"
+  std_map              = var.std_map
+}
+
 module "instance" {
   source                                            = "../../document_db/instance"
   alert_level_default                               = var.alert_level_default

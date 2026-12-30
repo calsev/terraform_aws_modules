@@ -19,7 +19,7 @@ module "compute_common" {
 resource "aws_batch_compute_environment" "this_compute_env" {
   for_each                        = local.lx_map
   compute_resources {
-    allocation_strategy = each.value.instance_allocation_type == "FARGATE" ? null : "BEST_FIT"
+    allocation_strategy = each.value.instance_allocation_type == "FARGATE" ? null : each.value.instance_allocation_strategy
     bid_percentage      = each.value.instance_allocation_type == "FARGATE" ? null : 100 # Bid percentage set to 100 to maximize availability and minimize interruptions
     desired_vcpus       = each.value.instance_allocation_type == "FARGATE" ? null : each.value.min_num_vcpu
     dynamic "ec2_configuration" {
@@ -85,7 +85,7 @@ resource "aws_batch_compute_environment" "this_compute_env" {
 }
 
 resource "aws_batch_job_queue" "this_job_queue" {
-  for_each = local.lx_map
+  for_each = local.create_queue_map
   compute_environment_order {
     compute_environment = aws_batch_compute_environment.this_compute_env[each.key].arn
     order               = 1

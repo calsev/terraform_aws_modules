@@ -128,6 +128,14 @@ locals {
       , "\r\n", "\n"), "\r", "\n")
     }) if v.log_db_enabled
   }
+  create_certificate_map = merge([
+    for k, v in local.create_listener_x_map : {
+      for key in v.attached_certificate_key_list : "${k}/${key}" => {
+        listener_key    = k
+        certificate_key = key
+      } if v.listen_protocol == "HTTPS"
+    }
+  ]...)
   create_listener_1_list = flatten([
     for k, v in local.lx_map : [
       for k_port, v_port in v.port_to_protocol_to_listener_map : [

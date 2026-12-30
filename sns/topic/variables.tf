@@ -78,6 +78,7 @@ variable "std_map" {
 variable "subscription_map" {
   type = map(object({
     confirmation_timeout_min = optional(number)
+    dead_letter_queue_arn    = optional(string) # Receives what SNS cannot deliver; its queue policy must let SNS send
     endpoint                 = optional(string) # Defaults to k
     endpoint_auto_confirms   = optional(bool)
     k_topic_list             = optional(list(string))
@@ -119,6 +120,7 @@ variable "subscription_raw_message_delivery_default" {
 
 variable "topic_map" {
   type = map(object({
+    allow_cloudwatch                   = optional(bool, false)
     allow_events                       = optional(bool)
     enable_content_based_deduplication = optional(bool)
     policy_access_list                 = optional(list(string))
@@ -132,6 +134,7 @@ variable "topic_map" {
     name_prefix                        = optional(string)
     name_prepend                       = optional(string)
     name_suffix                        = optional(string)
+    ses_configuration_set_name         = optional(string) # Lets SES publish this configuration set's events
     signature_version                  = optional(string)
   }))
 }

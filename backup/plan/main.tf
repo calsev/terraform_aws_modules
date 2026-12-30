@@ -15,7 +15,7 @@ resource "aws_backup_plan" "this_plan" {
     content {
       completion_window = rule.value.completion_timeout_minutes
       dynamic "copy_action" {
-        for_each = rule.value.backup_copy_destination_vault_arn == null ? {} : { this = {} }
+        for_each = rule.value.backup_copy_destination_vault_key == null ? {} : { this = {} }
         content {
           destination_vault_arn = rule.value.backup_copy_destination_vault_arn
           lifecycle {

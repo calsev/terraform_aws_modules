@@ -635,6 +635,26 @@ variable "pipe_trigger_pull_request_event_list_default" {
   }
 }
 
+variable "pipe_trigger_push_file_path_exclude_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push whose changed files all match one starts no pipeline (among the first 100 files that CodePipeline checks). If null, none is left out."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_exclude_list_default == null ? true : length(var.pipe_trigger_push_file_path_exclude_list_default) >= 1 && length(var.pipe_trigger_push_file_path_exclude_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
+variable "pipe_trigger_push_file_path_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push starts the pipeline only if it changes a matching file, among the first 100 that CodePipeline checks. If null, every push does."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_list_default == null ? true : length(var.pipe_trigger_push_file_path_list_default) >= 1 && length(var.pipe_trigger_push_file_path_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
 variable "pipe_variable_map_default" {
   type        = map(string)
   default     = {}
@@ -684,6 +704,8 @@ variable "pipe_webhook_secret_is_param_default" {
   pipe_stage_provider_default                  = var.pipe_stage_provider_default
   pipe_stage_version_default                   = var.pipe_stage_version_default
   pipe_trigger_pull_request_event_list_default = var.pipe_trigger_pull_request_event_list_default
+  pipe_trigger_push_file_path_exclude_list_default = var.pipe_trigger_push_file_path_exclude_list_default
+  pipe_trigger_push_file_path_list_default     = var.pipe_trigger_push_file_path_list_default
   pipe_variable_map_default                    = var.pipe_variable_map_default
   pipe_webhook_enabled_default                 = var.pipe_webhook_enabled_default
   pipe_webhook_event_list_default              = var.pipe_webhook_event_list_default

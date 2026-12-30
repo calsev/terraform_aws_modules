@@ -1,0 +1,18 @@
+{{ name.map() }}
+
+locals {
+  l0_map = {
+    for k, v in var.counter_map : k => v
+  }
+  lx_map = {
+    for k, v in local.l0_map : k => merge(v, module.name_map.data[k], {
+      total = v.total == null ? var.counter_total_default : v.total
+    })
+  }
+  output_data = {
+    for k, v in local.lx_map : k => merge(v, {
+      arn  = awscc_batch_consumable_resource.this_counter[k].consumable_resource_arn
+      name = v.name_effective
+    })
+  }
+}

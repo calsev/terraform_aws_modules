@@ -2,12 +2,14 @@ variable "config_map" {
   type = map(object({
     auto_suppress_address_reason_list              = optional(list(string))
     destination_map = optional(map(object({
-      dimension_map = map(object({
+      # Exactly one of these: a CloudWatch destination has dimensions, an SNS destination a topic
+      dimension_map = optional(map(object({
         default_value = string
         value_source  = string
-      }))
+      })))
       enabled                  = optional(bool, true)
       matching_event_type_list = list(string)
+      sns_topic_arn            = optional(string)
     })))
     ip_pool_key                                    = optional(string)
     reputation_metrics_enabled                     = optional(bool)
@@ -17,6 +19,14 @@ variable "config_map" {
     vdm_dashboard_engagement_metrics_enabled       = optional(bool)
     vdm_guardian_optimized_shared_delivery_enabled = optional(bool)
   }))
+  validation {
+    condition = alltrue(flatten([
+      for v in var.config_map : [
+        for v_dest in v.destination_map == null ? {} : v.destination_map : (v_dest.dimension_map == null) != (v_dest.sns_topic_arn == null)
+      ]
+    ]))
+    error_message = "A destination needs either dimension_map (CloudWatch) or sns_topic_arn (SNS), not both"
+  }
 }
 
 variable "config_auto_suppress_address_reason_list_default" {
@@ -26,12 +36,13 @@ variable "config_auto_suppress_address_reason_list_default" {
 
 variable "config_destination_map_default" {
   type = map(object({
-    dimension_map = map(object({
+    dimension_map = optional(map(object({
       default_value = string
       value_source  = string
-    }))
+    })))
     enabled                  = optional(bool, true)
     matching_event_type_list = list(string)
+    sns_topic_arn            = optional(string)
   }))
   default = {
     "all_events" = {

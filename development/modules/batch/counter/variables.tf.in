@@ -1,0 +1,16 @@
+variable "counter_map" {
+  type = map(object({
+    total = optional(number)
+  }))
+  description = "One Batch consumable resource (REPLENISHABLE) per key, named through the name map: total is how many units all jobs together may hold at once. A counter that only one job holds is better declared on the job (modules/batch/job counter_total)"
+}
+
+variable "counter_total_default" {
+  type        = number
+  default     = 1
+  description = "The total of every counter that does not set total"
+}
+
+{{ name.var() }}
+
+{{ std.map() }}

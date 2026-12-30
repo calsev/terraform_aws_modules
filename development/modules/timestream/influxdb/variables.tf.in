@@ -88,16 +88,10 @@ variable "db_organization_default" {
    description = "Ignored for clusters with parameter group"
 }
 
-variable "db_parameter_group_name_production_default" {
+variable "db_parameter_group_name_default" {
   type        = string
   default     = "InfluxDBV3Enterprise1Node"
-  description = "Will be used for any env starting with 'pr'."
-}
-
-variable "db_parameter_group_name_test_default" {
-  type        = string
-  default     = "InfluxDBV3Core"
-  description = "Will be used for any env not starting with 'pr'."
+  description = "Single-node InfluxDB 3 Enterprise in every environment"
 }
 
 variable "db_port_default" {
@@ -136,6 +130,8 @@ variable "db_username_default" {
 }
 
 {{ name.var() }}
+
+{{ iam.policy_var_ar(access=["read"], append="influx_auth") }}
 
 {{ std.map() }}
 

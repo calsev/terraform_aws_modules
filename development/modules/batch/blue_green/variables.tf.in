@@ -1,0 +1,95 @@
+{% set exclude = ["image_id", "instance_type", "job_queue_enabled"] %}
+variable "queue_map" {
+  type = map(object({
+    {{ batch.compute_var_item(exclude=exclude) }}
+    image_id_blue  = optional(string)
+    image_id_green = optional(string)
+    instance_type  = string
+    slot_active    = optional(string)
+  }))
+  description = "One stable job queue per key, targeting the CE of its active slot (slot_active). Every enabled slot gets a CE keyed <key>_<slot>, with the queue's instance_type and that slot's pinned AMI (image_id_<slot>, defaulting to image_id_<slot>_default). instance_allocation_by_slot can override a slot's allocation type and strategy for all queues, and detailed monitoring and CloudWatch agent startup are set per slot across all queues. The other queue settings apply to both slots"
+  validation {
+    # Terraform before 1.12 evaluates both sides of ||, including contains(null).
+    condition     = alltrue([for k, v in var.queue_map : v.slot_active == null ? true : contains(var.slot_enabled_list, v.slot_active)])
+    error_message = "Every queue's active slot must be enabled"
+  }
+}
+
+variable "cloudwatch_agent_metrics_enabled_by_slot" {
+  type = object({
+    blue  = optional(bool)
+    green = optional(bool)
+  })
+  default     = {}
+  description = "Temporary CloudWatch agent startup overrides for all queues in each slot. Omitted slots start the agent. Change only a drained standby slot."
+}
+
+{{ batch.compute_var(exclude=exclude) }}
+
+{{ iam.data() }}
+
+variable "image_id_blue_default" {
+  type        = string
+  default     = null
+  description = "The AMI pinned for the blue slot of every queue that does not set image_id_blue"
+}
+
+variable "image_id_green_default" {
+  type        = string
+  default     = null
+  description = "The AMI pinned for the green slot of every queue that does not set image_id_green"
+}
+
+variable "instance_allocation_by_slot" {
+  type = object({
+    blue = optional(object({
+      strategy = string
+      type     = string
+    }))
+    green = optional(object({
+      strategy = string
+      type     = string
+    }))
+  })
+  default     = {}
+  description = "Allocation type and strategy overrides for all queues in each slot. Omitted slots retain the queue settings and shared defaults. Change only a drained standby slot."
+}
+
+{{ monitor.data() }}
+
+variable "monitoring_advanced_enabled_by_slot" {
+  type = object({
+    blue  = optional(bool)
+    green = optional(bool)
+  })
+  default     = {}
+  description = "Temporary EC2 detailed monitoring overrides for all queues in each slot. Omitted slots keep detailed monitoring on. Change only a drained standby slot."
+}
+
+{{ name.var() }}
+
+variable "slot_active_default" {
+  type        = string
+  description = "The slot the queue of every key that does not set slot_active targets"
+  validation {
+    condition     = contains(["blue", "green"], var.slot_active_default)
+    error_message = "Slots are blue or green"
+  }
+  validation {
+    condition     = contains(var.slot_enabled_list, var.slot_active_default)
+    error_message = "The default active slot must be enabled"
+  }
+}
+
+variable "slot_enabled_list" {
+  type        = list(string)
+  description = "The slots that exist, for every queue"
+  validation {
+    condition     = length(var.slot_enabled_list) > 0 && alltrue([for slot in var.slot_enabled_list : contains(["blue", "green"], slot)])
+    error_message = "Enabled slots are a non-empty list of blue and green"
+  }
+}
+
+{{ std.map() }}
+
+{{ vpc.var() }}

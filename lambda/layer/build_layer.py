@@ -58,8 +58,8 @@ ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)
 
 # This is a build input through Terraform's hash of this script. Pin the resolver
 # so different applying machines use the same resolution behavior.
-PEX_VERSION = "2.107.1"
-PACKAGING_VERSION = "26.3"
+PEX_VERSION = "2.109.6"
+PACKAGING_VERSION = "26.4"
 
 
 def python_minor(runtime: str) -> int:
@@ -259,7 +259,7 @@ def resolve_requirements(
             str(platform_path),
             "--no-build",
             "--pip-version",
-            "26.3",
+            "26.3.1",
             "--no-allow-pip-version-fallback",
             "--use-pip-config",
             "--requirement",

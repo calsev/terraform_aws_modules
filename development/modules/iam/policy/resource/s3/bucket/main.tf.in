@@ -81,6 +81,35 @@ data "aws_iam_policy_document" "transport_policy" {
   }
 }
 
+data "aws_iam_policy_document" "object_write_policy" {
+  for_each = local.deny_object_write ? { this = {} } : {}
+  dynamic "statement" {
+    for_each = var.deny_object_write_map
+    content {
+      # A multipart upload is authorized as s3:PutObject
+      actions = [
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:PutObject",
+      ]
+      # A session of an assumed role has the role's ARN here. A caller without the key,
+      # such as an AWS service, does not match an exempt role, so it is denied too.
+      condition {
+        test     = "ArnNotEquals"
+        values   = [for name in statement.value.exempt_role_name_list : "arn:${var.std_map.iam_partition}:iam::${var.std_map.aws_account_id}:role/${name}"]
+        variable = "aws:PrincipalArn"
+      }
+      effect = "Deny"
+      principals {
+        identifiers = ["*"]
+        type        = "*"
+      }
+      resources = [for object_key in statement.value.object_key_list : "${local.bucket_arn}/${object_key}"]
+      sid       = "Deny${statement.key}Write"
+    }
+  }
+}
+
 data "aws_iam_policy_document" "config_policy" {
   for_each = var.allow_config_recording ? { this = {} } : {}
   statement {
@@ -259,6 +288,7 @@ data "aws_iam_policy_document" "final_policy" {
     var.allow_access_point ? [data.aws_iam_policy_document.ap_policy["this"].json] : [],
     var.allow_config_recording ? [data.aws_iam_policy_document.config_policy["this"].json] : [],
     var.allow_insecure_access ? [] : [data.aws_iam_policy_document.transport_policy["this"].json],
+    local.deny_object_write ? [data.aws_iam_policy_document.object_write_policy["this"].json] : [],
     var.allow_log_cloudtrail ? [data.aws_iam_policy_document.trail_policy["this"].json] : [],
     var.allow_log_elb ? [data.aws_iam_policy_document.alb_policy["this"].json] : [],
     local.allow_log_delivery ? [data.aws_iam_policy_document.log_delivery_policy["this"].json] : [],

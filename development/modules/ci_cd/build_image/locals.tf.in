@@ -39,6 +39,7 @@ locals {
   }
   l2_map = {
     for k, v in local.l0_map : k => {
+      completion_enabled = startswith(var.std_map.env, "st") && local.l1_map[k].image_tag_base == var.std_map.env
       image_environment_key_arch     = "${local.l1_map[k].image_environment_key_prefix}${v.image_environment_key_arch == null ? var.build_image_environment_key_arch_default : v.image_environment_key_arch}"
       image_environment_key_repo_url = "${local.l1_map[k].image_environment_key_prefix}${v.image_environment_key_repo_url == null ? var.build_image_environment_key_repo_url_default : v.image_environment_key_repo_url}"
       image_environment_key_tag      = "${local.l1_map[k].image_environment_key_prefix}${v.image_environment_key_tag == null ? var.build_image_environment_key_tag_default : v.image_environment_key_tag}"
@@ -46,6 +47,12 @@ locals {
   }
   l3_map = {
     for k, v in local.l0_map : k => {
+      # Each action exports the digest it pushed before the next execution
+      # can enter that stage. CodePipeline namespaces belong to one execution.
+      arch_digest_map = {
+        for arch in local.l1_map[k].image_build_arch_list : arch => "#{ImageBuild${title(arch)}.PUBLISHED_DIGEST}"
+        if local.l2_map[k].completion_enabled
+      }
       environment_variable_map_repo_url = local.l1_map[k].image_ecr_repo_key == null ? null : {
         (local.l2_map[k].image_environment_key_repo_url) = {
           type  = "PLAINTEXT"
@@ -114,9 +121,19 @@ locals {
               },
               local.l3_map[k].environment_variable_map_repo_url,
             )
-            source_build_spec = local.l1_map[k].source_build_spec_manifest
+            source_build_spec = v.export_deploy_digest ? templatefile("${path.module}/image_manifest_deploy.yml", {
+              repo_key = local.l2_map[k].image_environment_key_repo_url
+              tag_key  = local.l2_map[k].image_environment_key_tag
+            }) : local.l1_map[k].source_build_spec_manifest
           })
         },
+        local.l2_map[k].completion_enabled ? {
+          pipe_image_complete = {
+            environment_variable_map = local.l3_map[k].environment_variable_map_repo_url
+            source_build_spec        = "ci_cd/spec/image_complete.yml"
+            source_type              = "CODEPIPELINE"
+          }
+        } : {},
       )
     }
   }
@@ -126,11 +143,13 @@ locals {
   output_data = {
     for k, v in local.lx_map : k => merge(
       {
-        for k_attr, v_attr in v : k_attr => v_attr if !contains(["environment_variable_map_repo_url"], k_attr)
+        for k_attr, v_attr in v : k_attr => v_attr if !contains(["environment_variable_map_repo_url", "arch_digest_map", "completion_enabled"], k_attr)
       },
       module.code_build.data[k],
       {
-        build_stage_list = [
+        # Apply before the first push. The staging manifest uses pinned inputs
+        # because ImageBuild can start again while ImageManifest is running.
+        build_stage_list = concat(module.apply_gate.data.stage_list, [
           {
             action_map = {
               for arch in v.image_build_arch_list : title(arch) => {
@@ -148,18 +167,40 @@ locals {
           {
             action_map = {
               Deploy = {
-                configuration_build_environment_map = {
+                configuration_build_environment_map = merge({
                   for v in local.l1_map[k].image_environment_variable_list : v => {
                     type  = "PLAINTEXT"
                     value = "#{variables.${v}}"
                   }
-                }
+                }, {
+                  for arch, digest in v.arch_digest_map : "${v.image_environment_key_prefix}${upper(arch)}_DIGEST" => {
+                    type  = "PLAINTEXT"
+                    value = digest
+                  }
+                })
                 configuration_build_project_key = "pipe_image_manifest"
               }
             }
             name = "ImageManifest"
           },
-        ]
+        ])
+        # The caller appends this after its deploy stages, if any.
+        completion_stage_list = v.completion_enabled ? [
+          {
+            name = "ImageComplete"
+            action_map = {
+              Complete = {
+                configuration_build_project_key = "pipe_image_complete"
+                configuration_build_environment_map = {
+                  COMPLETION_DIGEST = {
+                    type  = "PLAINTEXT"
+                    value = "#{ImageManifestDeploy.PUBLISHED_DIGEST}"
+                  }
+                }
+              }
+            }
+          },
+        ] : []
         role = module.image_build_role[k].data
       }
     )

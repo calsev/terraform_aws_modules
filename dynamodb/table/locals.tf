@@ -1,6 +1,6 @@
 module "alarm_map" {
   source              = "../../cw/alarm_map"
-  alarm_map           = var.table_map
+  alarm_map           = local.table_alarm_input_map
   alarm_map_default   = var.table_alarm_map_default
   alert_level_default = var.alert_level_default
   monitor_data        = var.monitor_data
@@ -44,12 +44,18 @@ locals {
     })
   }
   l0_map = {
-    for k, v in var.table_map : k => v
+    for k, v in var.table_map : k => merge(v, {
+      billing_mode = v.billing_mode == null ? var.table_billing_mode_default : v.billing_mode
+    })
+  }
+  table_alarm_input_map = {
+    for k, v in local.l0_map : k => {
+      alarm_map = v.billing_mode == "PAY_PER_REQUEST" && v.alarm_map == null ? {} : v.alarm_map
+    }
   }
   l1_map = {
     for k, v in local.l0_map : k => merge(v, module.name_map.data[k], module.alarm_map.data[k], {
       attribute_map                  = v.attribute_map == null ? var.table_attribute_map_default : v.attribute_map
-      billing_mode                   = v.billing_mode == null ? var.table_billing_mode_default : v.billing_mode
       create_policy                  = v.create_policy == null ? var.table_create_policy_default : v.create_policy
       deletion_protection_enabled    = v.deletion_protection_enabled == null ? var.table_deletion_protection_enabled_default : v.deletion_protection_enabled
       gsi_map                        = v.gsi_map == null ? var.table_gsi_map_default : v.gsi_map

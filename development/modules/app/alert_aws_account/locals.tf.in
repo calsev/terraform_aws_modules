@@ -12,6 +12,7 @@ locals {
   }
   alert_topic_x_map = {
     for k, v in var.alert_level_map : k => merge(v, {
+      allow_cloudwatch   = true
       email_address_list = v.email_address_list == null ? var.alert_email_address_list_default : v.email_address_list
     })
   }
@@ -28,6 +29,7 @@ locals {
   }
   change_topic_x_map = {
     for k, v in var.change_level_map : "change_${k}" => merge(v, {
+      allow_cloudwatch   = true
       email_address_list = v.email_address_list == null ? var.change_email_address_list_default == null ? var.alert_email_address_list_default : var.change_email_address_list_default : v.email_address_list
     })
   }

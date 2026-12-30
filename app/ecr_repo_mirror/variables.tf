@@ -35,6 +35,14 @@ variable "min_instances" {
   default = 0
 }
 
+variable "repo_lifecycle_tag_map_default" {
+  type = map(object({
+    tag_max_count    = optional(number)
+    tag_pattern_list = list(string)
+  }))
+  default = null
+}
+
 variable "monitor_data" {
   type = object({
     alert = object({
@@ -59,6 +67,11 @@ variable "monitor_data" {
         name_effective = string
       })
     })
+    # The monitoring stack's shared failure alert rules by family, absent until it applies them
+    failure_alert = optional(map(object({
+      event_rule_arn   = string
+      event_target_arn = string
+    })))
   })
 }
 

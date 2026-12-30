@@ -46,6 +46,7 @@ module "cloudtrail" {
           }
         }
       }
+      insight_type_list  = [] # See infrastructure/doc/COST.md
       log_retention_days = var.trail_log_management_retention_days
     }
     s3_event = {

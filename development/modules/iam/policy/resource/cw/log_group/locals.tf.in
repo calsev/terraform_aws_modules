@@ -5,7 +5,7 @@ locals {
     for v_sid in local.sid_list_single : [
       merge(v_sid, {
         resource_type = "group"
-        resource_list = ["${local.log_group_arn}:*"]
+        resource_list = [local.log_group_arn, "${local.log_group_arn}:*"]
         sid           = "${v_sid.sid}Group${var.std_map.access_title_map[v_sid.access]}"
       }),
       merge(v_sid, {

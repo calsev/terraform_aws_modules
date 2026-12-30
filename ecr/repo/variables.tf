@@ -65,9 +65,11 @@ variable "policy_name_prefix_default" {
 
 variable "repo_map" {
   type = map(object({
-    base_image            = optional(string) # For Setting up a mirror repo
-    iam_policy_json       = optional(string)
-    image_tag_mirror_list = optional(list(string))
+    # CodeDeploy owns the deployed-* tags. Each service uses one per environment.
+    protect_deployed_images = optional(bool, false)
+    base_image              = optional(string) # For Setting up a mirror repo
+    iam_policy_json         = optional(string)
+    image_tag_mirror_list   = optional(list(string))
     lifecycle_rule_map = optional(map(object({
       selection = object({
         countNumber = number
@@ -141,24 +143,11 @@ variable "repo_lifecycle_tag_map_default" {
     tag_max_count    = optional(number)
     tag_pattern_list = list(string)
   }))
-  # ECR never lets a lower-priority rule expire an image that matches a higher-priority
-  # rule's tags, but every rule still counts those images. So the environment tags get
-  # their own ordered rules (prd is never dropped due to dev which is never dropped due to v_),
-  # and version tags get a backstop. Multiple patterns in one rule must all match,
-  # hence one rule per pattern.
+  nullable = false
+  # Lower-priority rules still count images matching higher-priority rules, but cannot
+  # expire them. Protect version tags with their own rule before counting all tags.
+  # Multiple patterns in one rule must all match, hence one rule per pattern.
   default = {
-    2 = {
-      tag_max_count    = 12
-      tag_pattern_list = ["prd*"]
-    }
-    3 = {
-      tag_max_count    = 12
-      tag_pattern_list = ["stg*"]
-    }
-    4 = {
-      tag_max_count    = 12
-      tag_pattern_list = ["dev*"]
-    }
     5 = {
       tag_max_count    = 90
       tag_pattern_list = ["v_*"]

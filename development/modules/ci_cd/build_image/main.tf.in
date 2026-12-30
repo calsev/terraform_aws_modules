@@ -1,3 +1,8 @@
+module "apply_gate" {
+  source  = "../apply_gate"
+  std_map = var.std_map
+}
+
 module "code_build" {
   source                              = "../../ci_cd/build"
   ci_cd_account_data                  = var.ci_cd_account_data

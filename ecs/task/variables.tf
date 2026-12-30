@@ -1,13 +1,3 @@
-variable "alert_enabled_default" {
-  type    = bool
-  default = true
-}
-
-variable "alert_level_default" {
-  type    = string
-  default = "general_medium"
-}
-
 variable "ecs_cluster_data" {
   type = map(object({
     capability_type = string
@@ -89,6 +79,11 @@ variable "monitor_data" {
         name_effective = string
       })
     })
+    # The monitoring stack's shared failure alert rules by family, absent until it applies them
+    failure_alert = optional(map(object({
+      event_rule_arn   = string
+      event_target_arn = string
+    })))
   })
 }
 
@@ -178,9 +173,8 @@ variable "std_map" {
 }
 
 variable "task_map" {
+  # Failure alerts are shared. Configure resource exclusions in the monitoring stack.
   type = map(object({
-    alert_enabled = optional(bool)
-    alert_level   = optional(string)
     container_definition_map = map(object({
       command_join               = optional(bool)
       command_list               = optional(list(string))

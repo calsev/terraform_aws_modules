@@ -12,11 +12,13 @@ runcmd:
   - set -x
   - /usr/local/bin/install_basics.sh
   - /usr/local/bin/disk_mount.sh
+%{ if ssm_param_name_cw_config != null ~}
   - amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c ssm:${ssm_param_name_cw_config} -s
+%{ endif ~}
   # The config should be created before the service starts and appends other info, but make sure we do not blow it away
   - cat /etc/ecs/ecs.config
 %{ for cmd in user_data_command_list ~}
-  - ${cmd}
+  - ${jsonencode(cmd)}
 %{ endfor ~}
   - echo Done!
 

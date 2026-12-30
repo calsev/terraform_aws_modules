@@ -69,6 +69,18 @@ data "aws_iam_policy_document" "ecs_start_task_policy" {
     resources = ["arn:${var.std_map.iam_partition}:ecs:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:task-definition/*"]
   }
   statement {
+    # RunTask with tags (EventBridge ECS targets set managed and propagated tags) needs this
+    actions = [
+      "ecs:TagResource",
+    ]
+    resources = ["arn:${var.std_map.iam_partition}:ecs:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:task/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "ecs:CreateAction"
+      values   = ["RunTask"]
+    }
+  }
+  statement {
     actions = [
       "iam:PassRole",
     ]

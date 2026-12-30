@@ -124,11 +124,12 @@ variable "pipe_map" {
         configuration_deploy_application_name = optional(string) # Must provide all or none for deploy
         configuration_deploy_group_name       = optional(string)
         input_artifact_list                   = optional(list(string))
-        # namespace is always StageNameActionKey
+        # namespace is always StageNameActionKey, except an approval's, which has none
         output_artifact      = optional(string) # simply combined with list below
         output_artifact_list = optional(list(string))
         owner                = optional(string)
         provider             = optional(string)
+        run_order            = optional(number, 1)
         version              = optional(string)
       }))
       name = string
@@ -147,15 +148,17 @@ variable "pipe_map" {
         configuration_deploy_application_name = optional(string) # Must provide all or none for deploy
         configuration_deploy_group_name       = optional(string)
         input_artifact_list                   = optional(list(string))
-        # namespace is always StageNameActionKey
+        # namespace is always StageNameActionKey, except an approval's, which has none
         output_artifact      = optional(string) # simply combined with list below
         output_artifact_list = optional(list(string))
         owner                = optional(string)
         provider             = optional(string)
+        run_order            = optional(number, 1)
         version              = optional(string)
       }))
       name = string
     })), [])
+    execution_mode          = optional(string) # Passed to ci_cd/pipe
     name_append             = optional(string)
     name_include_app_fields = optional(bool)
     name_infix              = optional(bool)
@@ -163,18 +166,20 @@ variable "pipe_map" {
     name_prepend            = optional(string)
     name_suffix             = optional(string)
     # The permissions below are the special sauce for the site build; log write and artifact read/write come free
-    role_policy_attach_arn_map      = optional(map(string))
-    role_policy_create_json_map     = optional(map(string))
-    role_policy_inline_json_map     = optional(map(string))
-    role_policy_managed_name_map    = optional(map(string))
-    role_path                       = optional(string)
-    source_artifact_format          = optional(string)
-    source_branch                   = optional(string)
-    source_code_star_connection_key = optional(string)
-    source_detect_changes           = optional(bool)
-    source_repository_id            = optional(string)
-    variable_map                    = optional(map(string)) # Pipeline-level variables (name => default), referenced as #{variables.NAME}
-    webhook_enabled                 = optional(bool)
+    role_policy_attach_arn_map          = optional(map(string))
+    role_policy_create_json_map         = optional(map(string))
+    role_policy_inline_json_map         = optional(map(string))
+    role_policy_managed_name_map        = optional(map(string))
+    role_path                           = optional(string)
+    source_artifact_format              = optional(string)
+    source_branch                       = optional(string)
+    source_code_star_connection_key     = optional(string)
+    source_detect_changes               = optional(bool)
+    source_repository_id                = optional(string)
+    trigger_push_file_path_exclude_list = optional(list(string)) # Passed to ci_cd/pipe
+    trigger_push_file_path_list         = optional(list(string)) # Passed to ci_cd/pipe
+    variable_map                        = optional(map(string))  # Pipeline-level variables (name => default), referenced as #{variables.NAME}
+    webhook_enabled                     = optional(bool)
   }))
 }
 
@@ -264,6 +269,26 @@ variable "pipe_trigger_pull_request_event_list_default" {
   validation {
     condition     = length(setsubtract(toset(var.pipe_trigger_pull_request_event_list_default), toset(["CLOSED", "OPEN", "UPDATED"]))) == 0
     error_message = "Invalid event list"
+  }
+}
+
+variable "pipe_trigger_push_file_path_exclude_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push whose changed files all match one starts no pipeline (among the first 100 files that CodePipeline checks). If null, none is left out."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_exclude_list_default == null ? true : length(var.pipe_trigger_push_file_path_exclude_list_default) >= 1 && length(var.pipe_trigger_push_file_path_exclude_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
+variable "pipe_trigger_push_file_path_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push starts the pipeline only if it changes a matching file, among the first 100 that CodePipeline checks. If null, every push does."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_list_default == null ? true : length(var.pipe_trigger_push_file_path_list_default) >= 1 && length(var.pipe_trigger_push_file_path_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
   }
 }
 
