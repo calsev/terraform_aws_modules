@@ -90,10 +90,15 @@ locals {
       rule_listener_key = v.rule_listener_key == null ? var.rule_listener_key_default == null ? local.l1_map[k].listen_protocol : var.rule_listener_key_default : v.rule_listener_key
     }
   }
+  reuse_listener_certificate_map = {
+    for k, v in local.l1_map : k => v.listen_protocol == "HTTPS" && v.acm_certificate_key == null && anytrue([
+      for condition in values(v.rule_condition_map) : try(length(condition.host_header_pattern_list) > 0, false)
+    ])
+  }
   l3_map = {
     for k, v in local.l0_map : k => {
-      acm_certificate_arn  = local.l2_map[k].certificate_supported ? var.dns_data.region_domain_cert_map[var.std_map.aws_region_name][local.l1_map[k].acm_certificate_key].certificate_arn : null
-      acm_certificate_fqdn = local.l2_map[k].certificate_supported ? var.dns_data.region_domain_cert_map[var.std_map.aws_region_name][local.l1_map[k].acm_certificate_key].name_simple : null
+      acm_certificate_arn  = local.l2_map[k].certificate_supported && !local.reuse_listener_certificate_map[k] ? var.dns_data.region_domain_cert_map[var.std_map.aws_region_name][local.l1_map[k].acm_certificate_key].certificate_arn : null
+      acm_certificate_fqdn = local.l2_map[k].certificate_supported && !local.reuse_listener_certificate_map[k] ? var.dns_data.region_domain_cert_map[var.std_map.aws_region_name][local.l1_map[k].acm_certificate_key].name_simple : null
       action_map = {
         for k_act, v_act in local.l2_map[k].action_map : k_act => merge(v_act, {
           action_forward_target_group_map = v_act.action_forward_target_group_map == null ? var.listener_action_forward_target_group_map_default == null ? v_act.action_type == "forward" ? { (k) = { target_group_weight = null } } : {} : var.listener_action_forward_target_group_map_default : v_act.action_forward_target_group_map
@@ -107,7 +112,7 @@ locals {
       listen_ssl_policy = local.l2_map[k].certificate_supported ? v.listen_ssl_policy == null ? var.listener_listen_ssl_policy_default : v.listen_ssl_policy : null
       rule_condition_map = {
         for k_rule, v_rule in local.l2_map[k].rule_condition_map : k_rule => merge(v_rule, {
-          has_default_host_header_pattern = v_rule.host_header_pattern_list == null && length(v_rule.http_header_map) == 0 && length(v_rule.http_request_method_list) == 0 && length(v_rule.path_pattern_list) == 0 && length(v_rule.query_string_map) == 0 && length(v_rule.source_ip_list) == 0
+          has_default_host_header_pattern = v_rule.host_header_pattern_list == null && length(v_rule.http_header_map) == 0 && length(v_rule.http_request_method_list) == 0 && length(v_rule.path_pattern_list) == 0 && length(v_rule.path_regex_list) == 0 && length(v_rule.query_string_map) == 0 && length(v_rule.source_ip_list) == 0
         })
       }
     }

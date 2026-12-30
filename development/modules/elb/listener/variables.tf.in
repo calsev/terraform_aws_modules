@@ -28,6 +28,9 @@ variable "listener_map" {
     mutual_authentication_ignore_client_certificate_expiry = optional(bool)
     mutual_authentication_mode                             = optional(string)
     mutual_authentication_trust_store_arn                  = optional(string)
+    routing_http_response_strict_transport_security_header_value = optional(string)
+    routing_http_response_x_content_type_options_header_value = optional(string)
+    routing_http_response_x_frame_options_header_value = optional(string)
     {{ name.var_item() }}
     # If condition map and listener key are both be provided -> is listener rule
     # If neither -> is listener
@@ -38,6 +41,7 @@ variable "listener_map" {
       })))
       http_request_method_list = optional(list(string))
       path_pattern_list        = optional(list(string))
+      path_regex_list          = optional(list(string), []) # Whole-path regular expressions
       query_string_map = optional(map(object({
         key_pattern   = optional(string)
         value_pattern = string

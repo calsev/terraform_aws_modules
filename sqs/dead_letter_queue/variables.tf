@@ -88,6 +88,8 @@ variable "queue_map" {
   type = map(object({
     dead_letter_policy_access_list = optional(list(string))
     dead_letter_queue_enabled      = optional(bool)
+    max_message_size_kib           = optional(number)
+    message_retention_hours        = optional(number)
     name_append                    = optional(string)
     name_include_app_fields        = optional(bool)
     name_infix                     = optional(bool)

@@ -65,16 +65,6 @@ variable "ci_cd_account_data" {
   })
 }
 
-variable "alert_enabled_default" {
-  type    = bool
-  default = true
-}
-
-variable "alert_level_default" {
-  type    = string
-  default = "general_medium"
-}
-
 variable "deployment_app_data_map" {
   type = map(object({
     name_effective = string
@@ -117,12 +107,11 @@ variable "elb_target_data_map" {
 }
 
 variable "deployment_map" {
+  # Failure alerts are shared. Configure resource exclusions in the monitoring stack.
   type = map(object({
     alarm_ignore_poll_failure           = optional(bool)
     alarm_metric_name_list              = optional(list(string))
     alarm_monitoring_enabled            = optional(bool)
-    alert_enabled                       = optional(bool)
-    alert_level                         = optional(string)
     auto_rollback_enabled               = optional(bool)
     auto_rollback_event_list            = optional(list(string))
     blue_green_terminate_on_success     = optional(bool)
@@ -291,6 +280,11 @@ variable "monitor_data" {
         name_effective = string
       })
     })
+    # The monitoring stack's shared failure alert rules by family, absent until it applies them
+    failure_alert = optional(map(object({
+      event_rule_arn   = string
+      event_target_arn = string
+    })))
   })
 }
 

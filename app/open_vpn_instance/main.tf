@@ -49,6 +49,23 @@ module "password_secret" {
   std_map = var.std_map
 }
 
+module "backup_key" {
+  source                          = "../../kms/key"
+  name_append_default             = "backup"
+  name_include_app_fields_default = var.name_include_app_fields_default
+  name_infix_default              = var.name_infix_default
+  name_prefix_default             = var.name_prefix_default
+  name_prepend_default            = var.name_prepend_default
+  name_suffix_default             = var.name_suffix_default
+  key_map = {
+    for k, v in local.backup_map : k => {
+      allow_cloudtrail = false
+      allow_cognito    = false
+    }
+  }
+  std_map = var.std_map
+}
+
 module "instance_role" {
   source                          = "../../iam/role/ec2/instance"
   for_each                        = local.lx_map
@@ -65,6 +82,52 @@ module "instance_role" {
   std_map                         = var.std_map
 }
 
+# Behind the network load balancer, the instance's own group admits the daemon's UDP port
+# and its health check only from the load balancer's security groups. That holds with the
+# client IP preservation a UDP target always has, so no world CIDR is let in.
+module "elb_sg" {
+  source   = "../../sg/group"
+  for_each = local.create_elb_sg_map
+  std_map  = var.std_map
+  vpc_map = {
+    (each.value.vpc_key) = {
+      name_simple = var.vpc_data_map[each.value.vpc_key].name_simple
+      security_group_map = {
+        (each.value.elb_security_group_key) = {
+          revoke_rules_on_delete = false
+          rule_map = merge([
+            for i_sg, sg_id in var.elb_data_map[each.value.elb_key_vpn].vpc_security_group_id_list : {
+              "daemon_${i_sg}" = {
+                cidr_blocks              = null
+                from_port                = 1194
+                ipv6_cidr_blocks         = null
+                prefix_id_list           = null
+                protocol                 = "udp"
+                source_is_self           = null
+                source_security_group_id = sg_id
+                to_port                  = 1194
+                type                     = "ingress"
+              }
+              "health_${i_sg}" = {
+                cidr_blocks              = null
+                from_port                = 443
+                ipv6_cidr_blocks         = null
+                prefix_id_list           = null
+                protocol                 = "tcp"
+                source_is_self           = null
+                source_security_group_id = sg_id
+                to_port                  = 443
+                type                     = "ingress"
+              }
+            }
+          ]...)
+        }
+      }
+      vpc_id = var.vpc_data_map[each.value.vpc_key].vpc_id
+    }
+  }
+}
+
 module "instance_template" {
   source                           = "../../ec2/instance_template"
   iam_data                         = var.iam_data
@@ -75,25 +138,18 @@ module "instance_template" {
   compute_key_pair_key_default     = var.instance_key_pair_key_default
   compute_map = {
     for k, v in local.create_template_map : k => merge(v, {
-      user_data_command_list = [
-        "TOKEN=$(curl -X PUT 'http://169.254.169.254/latest/api/token' -H 'X-aws-ec2-metadata-token-ttl-seconds: 21600')",
-        "EC2_INSTANCE_ID=$(curl -H \"X-aws-ec2-metadata-token: $TOKEN\" -s http://169.254.169.254/latest/meta-data/instance-id)",
-        v.create_dns_alias ? "aws ec2 associate-address --allow-reassociation --instance-id $EC2_INSTANCE_ID --allocation-id ${module.elastic_ip.data[k].eip_allocation_id}" : "",
-        "aws ec2 modify-instance-attribute --region ${var.std_map.aws_region_name} --no-source-dest-check --instance-id $EC2_INSTANCE_ID",
-        "hostnamectl set-hostname '${v.dns_from_fqdn}'",
-        v.create_dns_alias ? "snap install --classic certbot" : "",
-        v.create_dns_alias ? "ln -s /snap/bin/certbot /usr/bin/certbot" : "",
-        v.create_dns_alias ? "certbot certonly --standalone -n --preferred-challenges http --agree-tos -m ${v.cert_contact_email} -d ${v.dns_from_fqdn}" : "",
-        v.create_dns_alias ? "sacli --key 'cs.priv_key' --value_file '/etc/letsencrypt/live/${v.dns_from_fqdn}/privkey.pem' ConfigPut" : "",
-        v.create_dns_alias ? "sacli --key 'cs.cert' --value_file '/etc/letsencrypt/live/${v.dns_from_fqdn}/fullchain.pem' ConfigPut" : "",
-        "cd /usr/local/openvpn_as/scripts",
-        "sacli --user openvpn --new_pass='${v.secret_password}' SetLocalPassword",
-        "sacli start",
-        "./liman Activate '${module.license_secret.secret_map[k]}'",
-      ]
+      user_data_command_list = local.user_data_command_map[k]
+      # Cloud-config nests the file contents under a YAML block scalar.
+      user_data_file_map = v.backup_migrate_script == null ? null : {
+        for path, f in local.backup_file_map[k] : path => {
+          content     = "      ${indent(6, chomp(f.content))}"
+          permissions = f.permissions
+        }
+      }
     })
   }
   compute_user_data_suppress_generation_default = var.instance_user_data_suppress_generation_default
+  compute_monitoring_advanced_enabled_default   = false
   monitor_data                                  = var.monitor_data
   name_append_default                           = var.name_append_default
   name_include_app_fields_default               = var.name_include_app_fields_default
@@ -103,7 +159,7 @@ module "instance_template" {
   name_suffix_default                           = var.name_suffix_default
   std_map                                       = var.std_map
   vpc_az_key_list_default                       = var.vpc_az_key_list_default
-  vpc_data_map                                  = var.vpc_data_map
+  vpc_data_map                                  = local.vpc_data_map_instance
   vpc_key_default                               = var.vpc_key_default
 }
 

@@ -1,0 +1,8 @@
+output "data" {
+  value = local.output_data
+  {{ monitor.failure_alert_guard() }}
+}
+
+output "registration" {
+  value = local.registration_map
+}

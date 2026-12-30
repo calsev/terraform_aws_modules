@@ -15,7 +15,7 @@ data "aws_iam_policy_document" "cloudtrail_policy" {
 }
 
 data "aws_iam_policy_document" "cognito_policy" {
-  for_each = var.allow_cloudtrail ? { this = {} } : {}
+  for_each = var.allow_cognito ? { this = {} } : {}
   statement {
     actions = [
       "kms:Encrypt",
@@ -48,11 +48,35 @@ data "aws_iam_policy_document" "iam_delegation_policy" {
   }
 }
 
+# SNS supplies the topic ARN in its encryption context. The topic policy scopes publishing
+# to the SES configuration set.
+data "aws_iam_policy_document" "ses_policy" {
+  for_each = var.ses_sns_topic_arn == null ? {} : { this = var.ses_sns_topic_arn }
+  statement {
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:EncryptionContext:aws:sns:topicArn"
+      values   = [each.value]
+    }
+    principals {
+      identifiers = ["ses.amazonaws.com"]
+      type        = "Service"
+    }
+    resources = ["*"]
+    sid       = "EnableSesPermissions"
+  }
+}
+
 data "aws_iam_policy_document" "final_policy" {
   source_policy_documents = concat(
     var.allow_cloudtrail ? [data.aws_iam_policy_document.cloudtrail_policy["this"].json] : [],
     var.allow_cognito ? [data.aws_iam_policy_document.cognito_policy["this"].json] : [],
     var.allow_iam_delegation ? [data.aws_iam_policy_document.iam_delegation_policy["this"].json] : [],
+    [for policy in data.aws_iam_policy_document.ses_policy : policy.json],
   )
 }
 

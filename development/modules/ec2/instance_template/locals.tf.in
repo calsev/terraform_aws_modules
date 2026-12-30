@@ -17,6 +17,7 @@ locals {
     for k, v in local.l0_map : k => merge(v, module.name_map.data[k], module.vpc_map.data[k], {
       api_stop_disabled               = v.api_stop_disabled == null ? var.compute_api_stop_disabled_default : v.api_stop_disabled
       auto_recovery_enabled           = v.auto_recovery_enabled == null ? var.compute_auto_recovery_enabled_default : v.auto_recovery_enabled
+      cloudwatch_agent_metrics_enabled = v.cloudwatch_agent_metrics_enabled == null ? var.cloudwatch_agent_metrics_enabled : v.cloudwatch_agent_metrics_enabled
       cpu_option_amd_sev_snp_enabled  = v.cpu_option_amd_sev_snp_enabled == null ? var.compute_cpu_option_amd_sev_snp_enabled_default : v.cpu_option_amd_sev_snp_enabled
       cpu_option_core_count           = v.cpu_option_core_count == null ? var.compute_cpu_option_core_count_default : v.cpu_option_core_count
       cpu_option_threads_per_core     = v.cpu_option_threads_per_core == null ? var.compute_cpu_option_threads_per_core_default : v.cpu_option_threads_per_core
@@ -97,7 +98,9 @@ locals {
   output_data = {
     for k, v in local.lx_map : k => merge(
       {
-        for k_attr, v_attr in v : k_attr => v_attr if !(v.user_data_suppress_generation && k_attr == "user_data_command_list") # Commands are often sensitive
+        # Commands are often sensitive. Omitting the resolved agent setting from this module's
+        # data output avoids output-only changes in ECS service and OpenVPN stacks.
+        for k_attr, v_attr in v : k_attr => v_attr if !(v.user_data_suppress_generation && k_attr == "user_data_command_list") && k_attr != "cloudwatch_agent_metrics_enabled"
       },
       {
         arch_image_default                 = data.aws_ami.this_default_ami[k].architecture
@@ -122,8 +125,8 @@ locals {
         arch                     = v.arch
         aws_region_name          = var.std_map.aws_region_name
         ecs_cluster_name         = var.set_ecs_cluster_in_user_data ? v.name_effective : ""
-        ssm_param_name_cw_config = v.ssm_param_name_cw_config
-        user_data_command_list   = v.user_data_command_list
+        ssm_param_name_cw_config = v.cloudwatch_agent_metrics_enabled ? v.ssm_param_name_cw_config : null
+        user_data_command_list   = compact(v.user_data_command_list) # The template quotes each, as YAML would read ": " or " #" in a plain item
         user_data_file_map       = v.user_data_file_map
       }
     ), "\r\n", "\n"), "\r", "\n")

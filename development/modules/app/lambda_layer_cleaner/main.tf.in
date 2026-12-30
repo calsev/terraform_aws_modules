@@ -1,6 +1,6 @@
 module "lambda" {
   source                                  = "../../lambda/function"
-  function_ephemeral_storage_mib_default  = 512 # The module's null default fails CreateFunction
+  function_ephemeral_storage_mib_default  = 512
   function_map                            = local.create_lambda_map
   function_source_package_handler_default = "clean_lambda_layers.lambda_handler"
   function_source_package_runtime_default = "python3.14"

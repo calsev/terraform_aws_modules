@@ -3,7 +3,8 @@ module "ecr_repo" {
   repo_map = {
     (var.ecr_repo_name) = {}
   }
-  std_map = var.std_map
+  repo_lifecycle_tag_map_default = var.repo_lifecycle_tag_map_default
+  std_map                        = var.std_map
 }
 
 module "computation" {
@@ -48,7 +49,11 @@ module "task_trigger" {
   event_map = {
     (var.task_name) = {
       definition_arn = module.ecr_mirror_task.data[var.task_name].task_definition_arn_latest
-      target_arn     = module.computation.data[var.task_name].ecs_cluster_arn
+      # The shared start-task policy passes only the execution role; RunTask also passes the task role
+      role_policy_inline_json_map = {
+        pass_task_role = data.aws_iam_policy_document.trigger_pass_task_role.json
+      }
+      target_arn = module.computation.data[var.task_name].ecs_cluster_arn
     }
   }
   event_schedule_expression_default   = var.schedule_expression

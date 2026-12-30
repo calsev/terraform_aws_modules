@@ -50,6 +50,8 @@ resource "aws_docdb_cluster" "this_cluster" {
   vpc_security_group_ids = each.value.vpc_security_group_id_list
 }
 
+{{ alarm.main(prepend="doc_db_cluster") }}
+
 module "instance" {
   source       = "../../document_db/instance"
   {{ document_db.instance_map_item() }}

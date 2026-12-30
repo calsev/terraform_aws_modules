@@ -83,7 +83,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "this_lifecycle" {
       days_after_initiation = each.value.lifecycle_upload_expiration_days
     }
     dynamic "expiration" {
-      for_each = each.value.lifecycle_expiration_days == null ? {} : { this = {} }
+      for_each = each.value.lifecycle_expiration_days != null || each.value.lifecycle_expiration_delete_marker == true ? { this = {} } : {}
       content {
         date                         = null
         days                         = each.value.lifecycle_expiration_days

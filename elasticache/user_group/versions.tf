@@ -1,13 +1,13 @@
 terraform {
   required_providers {
-    aws = {
+    aws = { # tflint-ignore: terraform_unused_required_providers
       source  = "hashicorp/aws"
-      version = ">= 6.0" # region arguments
+      version = ">= 6.20"
     }
     random = {
       source  = "hashicorp/random"
       version = ">= 3.0"
     }
   }
-  required_version = ">= 1.3"
+  required_version = ">= 1.4"
 }

@@ -20,6 +20,26 @@ variable "vpc_map" {
       service_name_short                             = optional(string)
       vpc_security_group_key_list                    = optional(list(string))
     })))
+    endpoint_map_additional = optional(map(object({ # Merged over the default endpoint maps; ignored when endpoint_map is set
+      add_region_name      = optional(bool)
+      auto_accept_enabled  = optional(bool)
+      dns_enabled          = optional(bool)
+      dns_record_ip_type   = optional(string)
+      endpoint_segment_key = optional(string)
+      endpoint_subnet_map = optional(map(object({
+        ipv4_address = optional(string) # Optional, ignored except for Gateway endpoints
+        ipv6_address = optional(string) # Optional, ignored except for Gateway endpoints
+      })), {})
+      endpoint_type                                  = optional(string)
+      iam_policy_json                                = optional(string)
+      ip_address_type                                = optional(string)
+      {{ name.var_item() }}
+      private_dns_enabled                            = optional(bool)
+      private_dns_for_inbound_resolver_endpoint_only = optional(bool)
+      service_name_override                          = optional(string)
+      service_name_short                             = optional(string)
+      vpc_security_group_key_list                    = optional(list(string))
+    })), {})
     non_public_segment_list = list(string)
     security_group_id_map   = map(string)
     segment_map = map(object({

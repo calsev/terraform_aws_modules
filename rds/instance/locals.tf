@@ -23,7 +23,7 @@ module "name_map" {
 locals {
   create_alarm_1_list = flatten([
     for k, v in local.lx_map : [
-      for k_alarm, v_alarm in v.alarm_map : merge(v, v_alarm, {
+      for k_alarm, v_alarm in local.alarm_map_effective[k] : merge(v, v_alarm, {
         metric_dimension_map = {
           DBInstanceIdentifier = v.name_effective
         }
@@ -33,6 +33,21 @@ locals {
   ])
   create_alarm_x_map = {
     for v in local.create_alarm_1_list : v.k_all => v
+  }
+  alarm_map_effective = {
+    for k, v in local.lx_map : k => {
+      for k_alarm, v_alarm in v.alarm_map : k_alarm => merge(v_alarm, {
+        statistic_threshold_value = v_alarm.statistic_threshold_value == null ? lookup(local.alarm_threshold_map[k], k_alarm, null) : v_alarm.statistic_threshold_value
+      })
+    }
+  }
+  alarm_threshold_map = {
+    for k, v in local.lx_map : k => {
+      database_connections = var.db_instance_class_map[v.instance_class].max_connections * var.db_alarm_database_connections_fraction
+      freeable_memory      = max(var.db_instance_class_map[v.instance_class].memory_gib * 1024 * 1024 * 1024 * var.db_alarm_freeable_memory_fraction, var.db_alarm_freeable_memory_min_mib * 1024 * 1024)
+      # The real size, after storage autoscaling or a resize
+      storage_space = max((v.create_instance ? aws_db_instance.this_db[k].allocated_storage : v.allocated_storage_gib) * 1024 * 1024 * 1024 * var.db_alarm_storage_space_fraction, var.db_alarm_storage_space_min_gib * 1024 * 1024 * 1024)
+    }
   }
   create_instance_map = {
     for k, v in local.lx_map : k => v if v.create_instance
@@ -142,6 +157,7 @@ locals {
         alarm = {
           for k_alarm, v_alarm in v.alarm_map : k_alarm => module.alarm.data["${k}_${k_alarm}"]
         }
+        alarm_map      = local.alarm_map_effective[k]
         db_domain_name = v.create_instance ? aws_db_instance.this_db[k].address : null
         db_arn         = v.create_instance ? aws_db_instance.this_db[k].arn : null
         db_id          = v.create_instance ? aws_db_instance.this_db[k].id : null

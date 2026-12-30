@@ -12,6 +12,9 @@ module "name_map" {
 }
 
 locals {
+  create_ip_set_manual_exempt_map = {
+    for k, v in local.lx_map : k => v if anytrue([for v_rule in values(v.rule_map) : v_rule.manual_exempt_ip_excluded])
+  }
   create_ip_set_rate_exclude_map = {
     for k, v in local.lx_map : k => v if length(v.rate_exclude_ip_cidr_list) != 0
   }
@@ -19,6 +22,14 @@ locals {
     for k, v in local.lx_map : k => merge(v, {
       waf_acl_arn = aws_wafv2_web_acl.this_waf_acl[k].arn
     })
+  }
+  data_protection_fields_map = {
+    for acl_key, acl in var.waf_map : acl_key => {
+      for field_type, field_keys in {
+        SINGLE_HEADER         = acl.redacted_header_list
+        SINGLE_QUERY_ARGUMENT = acl.redacted_query_argument_list
+      } : field_type => field_keys if length(field_keys) > 0
+    }
   }
   l0_map = {
     for k, v in var.waf_map : k => v
@@ -61,7 +72,11 @@ locals {
           aggregation_key_type                  = v_rule.aggregation_key_type == null ? var.waf_rule_aggregation_key_type_default : v_rule.aggregation_key_type
           aggregation_window_seconds            = v_rule.aggregation_window_seconds == null ? var.waf_rule_aggregation_window_seconds_default : v_rule.aggregation_window_seconds
           captcha_immunity_time_seconds         = v_rule.captcha_immunity_time_seconds == null ? local.l1_map[k].captcha_immunity_time_seconds : v_rule.captcha_immunity_time_seconds
+          label_match_header_present_list       = v_rule.label_match_header_present_list == null ? [] : v_rule.label_match_header_present_list
+          label_match_header_prefix_map         = v_rule.label_match_header_prefix_map == null ? {} : v_rule.label_match_header_prefix_map
+          label_match_uri_path_prefix_list      = v_rule.label_match_uri_path_prefix_list == null ? [] : v_rule.label_match_uri_path_prefix_list
           limit                                 = v_rule.limit == null ? var.waf_rule_limit_default : v_rule.limit
+          manual_exempt_ip_excluded             = v_rule.manual_exempt_ip_excluded == null ? false : v_rule.manual_exempt_ip_excluded
           metric_enabled                        = v_rule.metric_enabled == null ? var.waf_rule_metric_enabled_default : v_rule.metric_enabled
           metric_sampled_requests_enabled       = v_rule.metric_sampled_requests_enabled == null ? var.waf_rule_metric_sampled_requests_enabled_default : v_rule.metric_sampled_requests_enabled
           name                                  = replace("${k}_${k_rule}", var.std_map.name_replace_regex, "-")
@@ -75,7 +90,10 @@ locals {
     for k, v in local.l0_map : k => {
       rule_map = {
         for k_rule, v_rule in local.l2_map[k].rule_map : k_rule => merge(v_rule, {
-          metric_name = "waf-${v_rule.name}"
+          # A rule labels the requests it matches with its own name
+          label_match_name     = v_rule.label_match_rule_key == null ? null : local.l2_map[k].rule_map[v_rule.label_match_rule_key].name
+          label_match_or_count = length(v_rule.label_match_header_present_list) + length(v_rule.label_match_header_prefix_map) + length(v_rule.label_match_uri_path_prefix_list)
+          metric_name          = "waf-${v_rule.name}"
         })
       }
     }
@@ -89,9 +107,11 @@ locals {
         for k_attr, v_attr in v : k_attr => v_attr if !contains([], k_attr)
       },
       {
-        waf_log                     = module.log.data[k]
-        waf_acl_arn                 = aws_wafv2_web_acl.this_waf_acl[k].arn
-        waf_ip_set_rate_exclude_arn = length(v.rate_exclude_ip_cidr_list) == 0 ? null : aws_wafv2_ip_set.this_ip_set_rate_exclude[k].arn
+        waf_log                           = module.log.data[k]
+        waf_acl_arn                       = aws_wafv2_web_acl.this_waf_acl[k].arn
+        waf_ip_set_manual_exempt_arn      = contains(keys(local.create_ip_set_manual_exempt_map), k) ? aws_wafv2_ip_set.this_ip_set_manual_exempt[k].arn : null
+        waf_ip_set_manual_exempt_ipv6_arn = contains(keys(local.create_ip_set_manual_exempt_map), k) ? aws_wafv2_ip_set.this_ip_set_manual_exempt_ipv6[k].arn : null
+        waf_ip_set_rate_exclude_arn       = length(v.rate_exclude_ip_cidr_list) == 0 ? null : aws_wafv2_ip_set.this_ip_set_rate_exclude[k].arn
       }
     )
   }

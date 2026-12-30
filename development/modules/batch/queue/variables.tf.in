@@ -1,0 +1,11 @@
+variable "queue_map" {
+  type = map(object({
+    compute_environment_arn = string
+  }))
+  description = "One job queue per key, sending its jobs to compute_environment_arn. Names follow the name map, as for the queues of modules/batch/compute."
+}
+
+{{ name.var() }}
+
+{{ std.map() }}
+{# Preserve the second trailing newline in the rendered file. #}

@@ -13,6 +13,10 @@ variable "bucket_map" {
     cors_allowed_origins               = optional(list(string))
     cors_enabled                       = optional(bool)
     cors_expose_headers                = optional(list(string))
+    deny_object_write_map = optional(map(object({ # See iam/policy/resource/s3/bucket
+      exempt_role_name_list = list(string)
+      object_key_list       = list(string)
+    })), {})
     dns_enabled                        = optional(string)
     dns_from_zone_key                  = optional(string)
     enable_acceleration                = optional(bool)

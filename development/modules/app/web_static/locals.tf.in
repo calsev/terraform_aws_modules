@@ -19,7 +19,9 @@ locals {
   }
   create_pipe_map = {
     for k, v in local.lx_map : k => merge(v, {
-      deploy_stage_list = [
+      # Deploy publishes the site, so a staging or production pipeline waits for its Terraform run
+      # before it (modules/ci_cd/apply_gate)
+      deploy_stage_list = concat(module.apply_gate.data.stage_list, [
         {
           action_map = {
             Deploy = {
@@ -29,7 +31,7 @@ locals {
           }
           name = "Deploy"
         },
-      ]
+      ])
     })
   }
   create_policy_map = {

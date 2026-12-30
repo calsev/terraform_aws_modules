@@ -1,4 +1,4 @@
-{% macro tf(archive=False, aws=True, external=False, local=False, random=False, tls=False) -%}
+{% macro tf(archive=False, aws=True, external=False, local=False, random=False, tls=False, terraform_min="1.4") -%}
 terraform {
   required_providers { {% if archive %}
     archive = {
@@ -7,7 +7,7 @@ terraform {
     }{% endif %}{% if aws %}
     aws = { # tflint-ignore: terraform_unused_required_providers
       source  = "hashicorp/aws"
-      version = ">= 5.0"
+      version = ">= 6.20"
     }{% endif %}{% if external %}
     external = {
       source  = "hashicorp/external"
@@ -26,6 +26,6 @@ terraform {
       version = ">= 4.0"
     }{% endif %}
   }
-  required_version = ">= 1.3"
+  required_version = ">= {{ terraform_min }}"
 }
 {%- endmacro %}

@@ -1,3 +1,12 @@
+module "alarm_map" {
+  source              = "../../cw/alarm_map"
+  alarm_map           = var.cluster_map
+  alarm_map_default   = var.cluster_alarm_map_default
+  alert_level_default = var.alert_level_default
+  monitor_data        = var.monitor_data
+  name_map            = module.name_map.data
+}
+
 module "name_map" {
   source                          = "../../name_map"
   name_append_default             = var.name_append_default
@@ -20,6 +29,19 @@ module "vpc_map" {
 }
 
 locals {
+  create_alarm_1_list = flatten([
+    for k, v in local.lx_map : [
+      for k_alarm, v_alarm in v.alarm_map : merge(v, v_alarm, {
+        metric_dimension_map = {
+          DBClusterIdentifier = v.name_effective
+        }
+        k_all = "${k}_${k_alarm}"
+      })
+    ]
+  ])
+  create_alarm_x_map = {
+    for v in local.create_alarm_1_list : v.k_all => v
+  }
   create_instance_list = flatten([
     for k, v in local.lx_map : [
       for k_instance, v_instance in v.instance_map : {
@@ -42,7 +64,7 @@ locals {
     for k, v in var.cluster_map : k => v
   }
   l1_map = {
-    for k, v in local.l0_map : k => merge(v, module.name_map.data[k], module.vpc_map.data[k], {
+    for k, v in local.l0_map : k => merge(v, module.alarm_map.data[k], module.name_map.data[k], module.vpc_map.data[k], {
       allow_major_version_upgrade = v.allow_major_version_upgrade == null ? var.cluster_allow_major_version_upgrade_default : v.allow_major_version_upgrade
       apply_immediately           = v.apply_immediately == null ? var.cluster_apply_immediately_default : v.apply_immediately
       backup_retention_period_day = v.backup_retention_period_day == null ? var.cluster_backup_retention_period_day_default : v.backup_retention_period_day
@@ -84,6 +106,9 @@ locals {
       v,
       module.password_secret.data[k],
       {
+        alarm = {
+          for k_alarm, v_alarm in v.alarm_map : k_alarm => module.alarm.data["${k}_${k_alarm}"]
+        }
         cluster_arn             = aws_docdb_cluster.this_cluster[k].arn
         cluster_endpoint        = aws_docdb_cluster.this_cluster[k].endpoint
         cluster_id              = aws_docdb_cluster.this_cluster[k].id

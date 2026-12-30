@@ -19,11 +19,10 @@ ROTATION_KEY_TO_REPLACE = os.environ.get("ROTATION_KEY_TO_REPLACE", "")
 ROTATION_LIST_MAX_LENGTH = os.environ.get("ROTATION_LIST_MAX_LENGTH", "")
 ROTATION_METHOD = os.environ.get("ROTATION_METHOD", "")
 
-logging.basicConfig(
-    format="%(asctime)s %(levelname)-8s %(message)s",
-    level=LOG_LEVEL,
-)
-logger = logging.getLogger()
+# The Lambda runtime puts a handler on the root logger before it imports this module,
+# so logging.basicConfig does nothing there: set the level on this module's own logger.
+logger = logging.getLogger("secret-rotation")
+logger.setLevel(LOG_LEVEL)
 
 
 def log_and_raise(

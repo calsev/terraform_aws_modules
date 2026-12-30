@@ -93,6 +93,7 @@ variable "name_suffix_default" {
 
 variable "pipe_map" {
   type = map(object({
+    execution_mode          = optional(string) # V2 only: SUPERSEDED (the AWS default when null), QUEUED or PARALLEL
     iam_role_arn            = optional(string)
     name_append             = optional(string)
     name_include_app_fields = optional(bool)
@@ -122,19 +123,22 @@ variable "pipe_map" {
         configuration_deploy_group_name       = optional(string)
         iam_role_arn                          = optional(string)
         input_artifact_list                   = optional(list(string))
-        # namespace is always StageNameActionKey
+        # namespace is always StageNameActionKey, except an approval's, which has none
         output_artifact      = optional(string) # simply combined with list below
         output_artifact_list = optional(list(string))
         owner                = optional(string)
         provider             = optional(string)
+        run_order            = optional(number, 1)
         version              = optional(string)
       }))
       name = string
     }))
-    trigger_pull_request_event_list = optional(list(string))
-    variable_map                    = optional(map(string))
-    webhook_enabled                 = optional(bool)
-    webhook_event_list              = optional(list(string))
+    trigger_pull_request_event_list     = optional(list(string))
+    trigger_push_file_path_exclude_list = optional(list(string))
+    trigger_push_file_path_list         = optional(list(string))
+    variable_map                        = optional(map(string))
+    webhook_enabled                     = optional(bool)
+    webhook_event_list                  = optional(list(string))
     webhook_filter_map = optional(map(object({ # This will be merged over the filter for branch at source_branch
       json_path    = string
       match_equals = string
@@ -222,6 +226,26 @@ variable "pipe_trigger_pull_request_event_list_default" {
   validation {
     condition     = length(setsubtract(toset(var.pipe_trigger_pull_request_event_list_default), toset(["CLOSED", "OPEN", "UPDATED"]))) == 0
     error_message = "Invalid event list"
+  }
+}
+
+variable "pipe_trigger_push_file_path_exclude_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push whose changed files all match one starts no pipeline (among the first 100 files that CodePipeline checks). If null, none is left out."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_exclude_list_default == null ? true : length(var.pipe_trigger_push_file_path_exclude_list_default) >= 1 && length(var.pipe_trigger_push_file_path_exclude_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
+variable "pipe_trigger_push_file_path_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push starts the pipeline only if it changes a matching file, among the first 100 that CodePipeline checks. If null, every push does."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_list_default == null ? true : length(var.pipe_trigger_push_file_path_list_default) >= 1 && length(var.pipe_trigger_push_file_path_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
   }
 }
 

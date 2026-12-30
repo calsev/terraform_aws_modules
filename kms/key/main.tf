@@ -24,8 +24,10 @@ module "key_resource_policy" {
   source               = "../../iam/policy/resource/kms/key"
   for_each             = local.lx_map
   allow_cloudtrail     = each.value.allow_cloudtrail
+  allow_cognito        = each.value.allow_cognito
   allow_iam_delegation = each.value.allow_iam_delegation
   key_id               = aws_kms_key.this_key[each.key].id
+  ses_sns_topic_arn    = each.value.ses_sns_topic_arn
   std_map              = var.std_map
 }
 

@@ -30,6 +30,12 @@ variable "compute_map" {
 
 {{ ecs.compute_var() }}
 
+variable "container_insights_disabled_cluster_keys" {
+  type        = set(string)
+  default     = []
+  description = "Compute map keys for production clusters that opt out of Container Insights."
+}
+
 variable "elb_target_data_map" {
   type = map(object({
     target_group_arn = string

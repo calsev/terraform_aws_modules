@@ -18,7 +18,9 @@ variable "function_map" {
   type = map(object({
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)
@@ -89,7 +91,9 @@ variable "function_map" {
 variable "function_alarm_map_default" {
   type = map(object({
     alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
     alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
     alarm_name                          = string # Human-friendly name
     alert_level                         = optional(string)
     metric_name                         = optional(string)
@@ -142,7 +146,7 @@ variable "function_environment_variable_map_default" {
 
 variable "function_ephemeral_storage_mib_default" {
   type        = number
-  default     = null
+  default     = 512
   description = "Must be >= 512 if using an image or an s3 package"
 }
 

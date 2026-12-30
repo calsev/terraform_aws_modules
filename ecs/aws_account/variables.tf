@@ -21,7 +21,7 @@ variable "ecs_container_instance_arn_long_format_enabled" {
 
 variable "ecs_container_insights_mode" {
   type    = string
-  default = "enhanced"
+  default = "disabled"
   validation {
     condition     = contains(["disabled", "enabled", "enhanced"], var.ecs_container_insights_mode)
     error_message = "Invalid insights mode"

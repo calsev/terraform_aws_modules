@@ -1,0 +1,25 @@
+{{ name.map() }}
+
+locals {
+  create_role_map = {
+    for k, v in local.lx_map : k => v if v.role_create
+  }
+  l0_map = {
+    for k, v in var.group_map : k => v
+  }
+  l1_map = {
+    for k, v in local.l0_map : k => merge(v, module.name_map.data[k], {
+      role_create = v.role_create == null ? var.group_role_create_default : v.role_create
+    })
+  }
+  lx_map = {
+    for k, _ in local.l0_map : k => merge(local.l1_map[k])
+  }
+  output_data = {
+    for k, v in local.lx_map : k => merge(v, {
+      group_arn  = aws_scheduler_schedule_group.this_group[k].arn
+      group_name = aws_scheduler_schedule_group.this_group[k].name
+      role       = v.role_create ? module.schedule_role[k].data : null
+    })
+  }
+}

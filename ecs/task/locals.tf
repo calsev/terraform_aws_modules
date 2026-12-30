@@ -20,12 +20,6 @@ locals {
   }
   l1_map = {
     for k, v in local.l0_map : k => merge(v, module.name_map.data[k], {
-      alert_target_path_map = {
-        aws_region_name = "$.region"
-        code            = "$.detail.stopCode"
-        reason          = "$.detail.stoppedReason"
-        task_name       = "$.detail.group"
-      }
       docker_volume_map      = v.docker_volume_map == null ? var.task_docker_volume_map_default : v.docker_volume_map
       ecs_cluster_key        = v.ecs_cluster_key == null ? var.task_ecs_cluster_key_default == null ? k : var.task_ecs_cluster_key_default : v.ecs_cluster_key
       ecs_exec_enabled       = v.ecs_exec_enabled == null ? var.task_ecs_exec_enabled_default : v.ecs_exec_enabled
@@ -38,56 +32,6 @@ locals {
   }
   l2_map = {
     for k, v in local.l0_map : k => {
-      alert_event_pattern_json = jsonencode({
-        detail = {
-          # A task fails when an essential container exits non-zero, or when it never
-          # starts at all (an image that cannot be pulled, a secret that cannot be read).
-          "$or" = [
-            {
-              containers = {
-                exitCode = [
-                  {
-                    anything-but = [
-                      0,
-                    ]
-                  }
-                ]
-              }
-              stoppedReason = [
-                "Essential container in task exited"
-              ]
-            },
-            {
-              stopCode = [
-                "TaskFailedToStart",
-              ]
-            },
-          ]
-          lastStatus = [
-            "STOPPED",
-          ]
-          taskDefinitionArn = [
-            {
-              prefix = "arn:${var.std_map.iam_partition}:ecs:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:task-definition/${local.l1_map[k].name_effective}:"
-            }
-          ]
-        }
-        detail-type = [
-          "ECS Task State Change",
-        ]
-        source = [
-          "aws.ecs",
-        ]
-      })
-      alert_target_template = replace(replace(<<-EOT
-      {
-        "Message": "ECS task '<task_name>' failed!",
-        "Reason": "<reason>",
-        "Code": "<code>",
-        "URL": "https://<aws_region_name>.console.aws.amazon.com/ecs/v2/clusters/${basename(var.ecs_cluster_data[local.l1_map[k].ecs_cluster_key].ecs_cluster_arn)}/tasks"
-      }
-      EOT
-      , "\r\n", "\n"), "\r", "\n")
       capability_type = var.ecs_cluster_data[local.l1_map[k].ecs_cluster_key].capability_type
       docker_volume_map = merge(
         {
@@ -273,17 +217,77 @@ locals {
       task_definition_arn_latest = join(":", slice(local.o1_map[k].task_def_arn_split, 0, length(local.o1_map[k].task_def_arn_split) - 1))
     }
   }
+  # The payload a deployment registers, built from the same configured values as the
+  # task resource, never from AWS's read-back of it, which can report empty maps as null.
+  # Iterating the resource makes the payload wait for the apply that creates the family.
+  # This avoids granting the build role account-wide DescribeTaskDefinition access.
+  registration_map = {
+    for k, _ in aws_ecs_task_definition.this_task : k => {
+      family = local.lx_map[k].name_effective
+      containerDefinitions = [
+        for container in local.lx_map[k].container_definition_list : {
+          for field, value in container : field => value if value != null
+        }
+      ]
+      cpu                     = tostring(local.lx_map[k].resource_num_vcpu * 1024)
+      memory                  = tostring(local.lx_map[k].resource_memory_gib * 1024)
+      networkMode             = local.lx_map[k].network_mode
+      requiresCompatibilities = [local.lx_map[k].capability_type]
+      executionRoleArn        = local.lx_map[k].iam_role_arn_execution
+      taskRoleArn             = module.task_role[k].data.iam_role_arn
+      tags                    = [for key, value in local.lx_map[k].tags : { key = key, value = value }]
+      volumes = concat(
+        [
+          for name, volume in local.lx_map[k].docker_volume_map : {
+            name = name
+            # Empty driver options and labels are left out.
+            dockerVolumeConfiguration = merge(
+              {
+                driver = volume.driver
+                scope  = volume.scope
+              },
+              length(volume.driver_option_map) == 0 ? {} : { driverOpts = volume.driver_option_map },
+              length(volume.label_map) == 0 ? {} : { labels = volume.label_map },
+              volume.auto_provision_enabled == null ? {} : { autoprovision = volume.auto_provision_enabled },
+            )
+          }
+        ],
+        [
+          for name, volume in local.lx_map[k].efs_volume_map : {
+            name = name
+            efsVolumeConfiguration = merge(
+              {
+                fileSystemId      = volume.file_system_id
+                rootDirectory     = volume.root_directory
+                transitEncryption = volume.transit_encryption_enabled ? "ENABLED" : "DISABLED"
+              },
+              volume.transit_encryption_port == null ? {} : { transitEncryptionPort = tonumber(volume.transit_encryption_port) },
+              volume.authorization_access_point_id == null ? {} : {
+                authorizationConfig = {
+                  accessPointId = volume.authorization_access_point_id
+                  iam           = volume.authorization_iam_enabled ? "ENABLED" : "DISABLED"
+                }
+              },
+            )
+          }
+        ],
+        [
+          for name, volume in local.lx_map[k].host_volume_map : merge(
+            { name = name },
+            volume.host_path == null ? {} : { host = { sourcePath = volume.host_path } },
+          )
+        ],
+      )
+    }
+  }
   output_data = {
     for k, v in local.lx_map : k => merge(
-      {
-        for k_attr, v_attr in v : k_attr => v_attr if !contains(["alert_event_pattern_json"], k_attr)
-      },
+      v,
       {
         for k_o, v_o in local.o1_map[k] : k_o => v_o if !contains(["task_def_arn_split"], k_o)
       },
       local.o2_map[k],
       {
-        alert = module.alert_trigger.data[k]
         event = v.schedule_expression == null ? null : module.this_event_bus.data[k]
         log   = module.task_log.data[k]
         role  = module.task_role[k].data

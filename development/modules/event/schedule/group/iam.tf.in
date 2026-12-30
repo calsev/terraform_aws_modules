@@ -1,0 +1,13 @@
+# The role that the application's schedules in the group pass to Scheduler as their
+# target role. The caller grants what those targets need (role_policy_*); the
+# application needs iam:PassRole on it, and scheduler:CreateSchedule in the group.
+module "schedule_role" {
+  source                               = "../../../iam/role/base"
+  for_each                             = local.create_role_map
+  assume_role_service_list             = ["scheduler"]
+  map_policy                           = each.value
+  name                                 = each.key
+  {{ iam.role_map_item() }}
+  {{ name.map_item() }}
+  std_map                              = var.std_map
+}

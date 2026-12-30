@@ -1,0 +1,5 @@
+output "data" {
+  description = "Job data: job_definition_arn_latest selects the latest active revision at submission; job_definition_arn_latest_rev identifies the active revision read during Terraform's run. job_definition_arn is obsolete and retained for compatibility."
+  value       = local.output_data
+  {{ monitor.failure_alert_guard() }}
+}

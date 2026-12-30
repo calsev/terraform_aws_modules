@@ -1,5 +1,21 @@
 variable "cluster_map" {
   type = map(object({
+    alarm_map = optional(map(object({
+      alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
+      alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
+      alarm_name                          = string # Human-friendly name
+      alert_level                         = optional(string)
+      metric_name                         = optional(string)
+      metric_namespace                    = optional(string)
+      statistic_comparison_operator       = optional(string)
+      statistic_evaluation_period_count   = optional(number)
+      statistic_evaluation_period_seconds = optional(number)
+      statistic_for_metric                = optional(string)
+      statistic_threshold_percentile      = optional(number)
+      statistic_threshold_value           = optional(number)
+    })))
     allow_major_version_upgrade = optional(bool)
     apply_immediately           = optional(bool)
     backup_retention_period_day = optional(number)
@@ -13,7 +29,9 @@ variable "cluster_map" {
     instance_map = optional(map(object({
       alarm_map = optional(map(object({
         alarm_action_enabled                = optional(bool)
+        alarm_datapoints_to_trigger         = optional(number)
         alarm_description                   = string # Human-friendly description
+        alarm_missing_data_treatment        = optional(string)
         alarm_name                          = string # Human-friendly name
         alert_level                         = optional(string)
         metric_name                         = optional(string)
@@ -65,6 +83,92 @@ variable "cluster_map" {
     vpc_key                     = optional(string)
     vpc_security_group_key_list = optional(list(string))
   }))
+}
+
+variable "cluster_alarm_map_default" {
+  type = map(object({
+    alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
+    alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
+    alarm_name                          = string # Human-friendly name
+    alert_level                         = optional(string)
+    metric_name                         = optional(string)
+    metric_namespace                    = optional(string)
+    statistic_comparison_operator       = optional(string)
+    statistic_evaluation_period_count   = optional(number)
+    statistic_evaluation_period_seconds = optional(number)
+    statistic_for_metric                = optional(string)
+    statistic_threshold_percentile      = optional(number)
+    statistic_threshold_value           = optional(number)
+  }))
+  default = {
+    cpu_utilization = {
+      alarm_action_enabled                = null
+      alarm_datapoints_to_trigger         = null
+      alarm_description                   = "Alarm when CPU utilization is high for document database cluster %s"
+      alarm_missing_data_treatment        = null
+      alarm_name                          = "CPU Usage for %s"
+      alert_level                         = null
+      metric_name                         = "CPUUtilization"
+      metric_namespace                    = "AWS/DocDB"
+      statistic_comparison_operator       = "GreaterThanThreshold"
+      statistic_evaluation_period_count   = 2
+      statistic_evaluation_period_seconds = 300
+      statistic_for_metric                = "Maximum"
+      statistic_threshold_percentile      = null
+      statistic_threshold_value           = 80
+    }
+    freeable_memory = {
+      alarm_action_enabled                = null
+      alarm_datapoints_to_trigger         = null
+      alarm_description                   = "Alarm when freeable memory is low for document database cluster %s"
+      alarm_missing_data_treatment        = null
+      alarm_name                          = "Free Memory for %s"
+      alert_level                         = null
+      metric_name                         = "FreeableMemory"
+      metric_namespace                    = "AWS/DocDB"
+      statistic_comparison_operator       = "LessThanThreshold"
+      statistic_evaluation_period_count   = 3
+      statistic_evaluation_period_seconds = 300
+      statistic_for_metric                = "Minimum"
+      statistic_threshold_percentile      = null
+      statistic_threshold_value           = 1024 * 1024 * 1024 # 1 GiB
+    }
+    volume_read_iops = {
+      alarm_action_enabled                = null
+      alarm_datapoints_to_trigger         = 2
+      alarm_description                   = "Alarm when cluster volume read IOPS is high for document database cluster %s"
+      alarm_missing_data_treatment        = "notBreaching" # Volume metrics arrive in hourly batches, up to ~60 minutes late
+      alarm_name                          = "Volume Read IOPS for %s"
+      alert_level                         = null
+      metric_name                         = "VolumeReadIOPs"
+      metric_namespace                    = "AWS/DocDB"
+      statistic_comparison_operator       = "GreaterThanThreshold"
+      statistic_evaluation_period_count   = 18 # 90 minutes covers the delivery lag
+      statistic_evaluation_period_seconds = 300
+      statistic_for_metric                = "Sum"
+      statistic_threshold_percentile      = null
+      statistic_threshold_value           = 500 * 300 # 500 IOPS over a 5-minute datapoint
+    }
+    volume_write_iops = {
+      alarm_action_enabled                = null
+      alarm_datapoints_to_trigger         = 2
+      alarm_description                   = "Alarm when cluster volume write IOPS is high for document database cluster %s"
+      alarm_missing_data_treatment        = "notBreaching" # Volume metrics arrive in hourly batches, up to ~60 minutes late
+      alarm_name                          = "Volume Write IOPS for %s"
+      alert_level                         = null
+      metric_name                         = "VolumeWriteIOPs"
+      metric_namespace                    = "AWS/DocDB"
+      statistic_comparison_operator       = "GreaterThanThreshold"
+      statistic_evaluation_period_count   = 18 # 90 minutes covers the delivery lag
+      statistic_evaluation_period_seconds = 300
+      statistic_for_metric                = "Sum"
+      statistic_threshold_percentile      = null
+      statistic_threshold_value           = 500 * 300 # 500 IOPS over a 5-minute datapoint
+    }
+  }
+  description = "Alarms with the DBClusterIdentifier dimension for cluster-level monitoring and compliance checks"
 }
 
 variable "cluster_allow_major_version_upgrade_default" {
@@ -124,7 +228,9 @@ variable "cluster_instance_map_default" {
   type = map(object({
     alarm_map = optional(map(object({
       alarm_action_enabled                = optional(bool)
+      alarm_datapoints_to_trigger         = optional(number)
       alarm_description                   = string # Human-friendly description
+      alarm_missing_data_treatment        = optional(string)
       alarm_name                          = string # Human-friendly name
       alert_level                         = optional(string)
       metric_name                         = optional(string)
@@ -235,7 +341,9 @@ variable "alert_level_default" {
 variable "instance_alarm_map_default" {
   type = map(object({
     alarm_action_enabled                = optional(bool)
+    alarm_datapoints_to_trigger         = optional(number)
     alarm_description                   = string # Human-friendly description
+    alarm_missing_data_treatment        = optional(string)
     alarm_name                          = string # Human-friendly name
     alert_level                         = optional(string)
     metric_name                         = optional(string)

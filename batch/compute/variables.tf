@@ -1,21 +1,24 @@
 variable "compute_map" {
   type = map(object({
-    image_id                       = optional(string)
-    instance_allocation_strategy   = optional(string)
-    instance_allocation_type       = optional(string)
-    instance_storage_gib           = optional(number)
-    instance_type                  = optional(string)
-    key_pair_key                   = optional(string)
-    max_instances                  = optional(number)
-    min_instances                  = optional(number)
-    placement_group_id             = optional(string)
-    update_job_termination_enabled = optional(bool)
-    update_job_timeout_minutes     = optional(number)
-    user_data_command_list         = optional(list(string))
-    vpc_az_key_list                = optional(list(string))
-    vpc_key                        = optional(string)
-    vpc_security_group_key_list    = optional(list(string))
-    vpc_segment_key                = optional(string)
+    image_id                         = optional(string)
+    instance_allocation_strategy     = optional(string)
+    instance_allocation_type         = optional(string)
+    instance_storage_gib             = optional(number)
+    instance_type                    = optional(string)
+    job_queue_enabled                = optional(bool)
+    key_pair_key                     = optional(string)
+    max_instances                    = optional(number)
+    min_instances                    = optional(number)
+    placement_group_id               = optional(string)
+    update_job_termination_enabled   = optional(bool)
+    update_job_timeout_minutes       = optional(number)
+    user_data_command_list           = optional(list(string))
+    vpc_az_key_list                  = optional(list(string))
+    vpc_key                          = optional(string)
+    vpc_security_group_key_list      = optional(list(string))
+    vpc_segment_key                  = optional(string)
+    cloudwatch_agent_metrics_enabled = optional(bool)
+    monitoring_advanced_enabled      = optional(bool)
   }))
 }
 
@@ -29,7 +32,7 @@ variable "compute_instance_allocation_strategy_default" {
   default = "BEST_FIT"
   validation {
     condition     = contains(["BEST_FIT", "BEST_FIT_PROGRESSIVE", "SPOT_CAPACITY_OPTIMIZED", "SPOT_PRICE_CAPACITY_OPTIMIZED"], var.compute_instance_allocation_strategy_default)
-    error_message = "Invalid allocation type"
+    error_message = "Invalid instance allocation strategy"
   }
 }
 
@@ -38,7 +41,7 @@ variable "compute_instance_allocation_type_default" {
   default = "EC2"
   validation {
     condition     = contains(["EC2", "FARGATE", "FARGATE_SPOT", "SPOT"], var.compute_instance_allocation_type_default)
-    error_message = "Invalid allocation type"
+    error_message = "Invalid instance allocation type"
   }
 }
 
@@ -50,6 +53,12 @@ variable "compute_instance_storage_gib_default" {
 variable "compute_instance_type_default" {
   type    = string
   default = null
+}
+
+variable "compute_job_queue_enabled_default" {
+  type        = bool
+  default     = true
+  description = "If false, the compute environment gets no job queue of its own (batch_job_queue_arn is null); queues are then made separately, as with modules/batch/queue"
 }
 
 variable "compute_key_pair_key_default" {

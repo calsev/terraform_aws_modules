@@ -1,6 +1,7 @@
 variable "sid_map" {
   type = map(object({
-    access = string
+    access      = string
+    action_list = optional(list(string))
     condition_map = optional(map(object({
       test       = string
       value_list = list(string)

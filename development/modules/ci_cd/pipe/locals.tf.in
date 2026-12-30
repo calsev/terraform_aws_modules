@@ -25,7 +25,7 @@ locals {
       source_detect_changes           = v.source_detect_changes == null ? var.pipe_source_detect_changes_default : v.source_detect_changes
       source_repository_id            = v.source_repository_id == null ? var.pipe_source_repository_id_default : v.source_repository_id
       stage_list = [
-        for i_stage, v_stage in v.stage_list : merge(v_stage, {
+        for v_stage in v.stage_list : merge(v_stage, {
           action_map = {
             for k_act, v_act in v_stage.action_map : k_act => merge(v_act, {
               category = v_act.category == null ? var.pipe_stage_category_default : v_act.category
@@ -51,7 +51,6 @@ locals {
               output_artifact_list = concat(v_act.output_artifact == null ? [] : [v_act.output_artifact], v_act.output_artifact_list == null ? [] : v_act.output_artifact_list)
               owner                = v_act.owner == null ? var.pipe_stage_owner_default : v_act.owner
               provider             = v_act.provider == null ? var.pipe_stage_provider_default : v_act.provider
-              run_order            = i_stage
               version              = v_act.version == null ? var.pipe_stage_version_default : v_act.version
             })
           }
@@ -59,6 +58,8 @@ locals {
       ]
       source_bucket                   = var.ci_cd_account_data.bucket.name_effective
       trigger_pull_request_event_list = v.trigger_pull_request_event_list == null ? var.pipe_trigger_pull_request_event_list_default : v.trigger_pull_request_event_list
+      trigger_push_file_path_exclude_list = v.trigger_push_file_path_exclude_list == null ? var.pipe_trigger_push_file_path_exclude_list_default : v.trigger_push_file_path_exclude_list
+      trigger_push_file_path_list         = v.trigger_push_file_path_list == null ? var.pipe_trigger_push_file_path_list_default : v.trigger_push_file_path_list
       variable_map                    = v.variable_map == null ? var.pipe_variable_map_default : v.variable_map
       webhook_enabled                 = v.webhook_enabled == null ? var.pipe_webhook_enabled_default : v.webhook_enabled
       webhook_event_list              = v.webhook_event_list == null ? var.pipe_webhook_event_list_default : v.webhook_event_list
@@ -87,7 +88,7 @@ locals {
   output_data = {
     for k, v in local.lx_map : k => merge(
       {
-        for k_attr, v_attr in v : k_attr => v_attr if !contains([], k_attr)
+        for k_attr, v_attr in v : k_attr => v_attr if !contains(["trigger_push_file_path_exclude_list", "trigger_push_file_path_list"], k_attr)
       },
       {
         code_pipe_arn      = aws_codepipeline.this_pipeline[k].arn

@@ -1,0 +1,23 @@
+# ImageManifest for a pipeline whose deploy pins the published digest. Terraform
+# applies this spec, so an execution of an older commit, whose own manifest spec
+# exports the digest only in stg, still hands its deploy the digest it published.
+# Keep install and build in step with ci_cd/spec/image_manifest.yml.
+version: 0.2
+env:
+  shell: bash
+  exported-variables:
+    - PUBLISHED_DIGEST
+phases:
+  install:
+    runtime-versions:
+      python: 3.14
+    commands:
+      - make -C common/tool spec-image-install
+  build:
+    commands:
+      - make -C common/tool spec-image-manifest
+  post_build:
+    commands:
+      # Still inside the publishing action: a later execution can move the tag once the
+      # stage ends. The commit may predate ci_cd/script/deploy/published_digest.sh.
+      - PUBLISHED_DIGEST=$(aws ecr batch-get-image --repository-name "$${${repo_key}#*/}" --image-ids "imageTag=$${${tag_key}:?}" --query 'images[0].imageId.imageDigest' --output text) && [[ "$PUBLISHED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] && export PUBLISHED_DIGEST || { echo "Missing digest for $${${repo_key}}:$${${tag_key}}" >&2; exit 1; }

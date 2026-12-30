@@ -1,0 +1,59 @@
+{% import 'development/module_fragments/vpc.tf.in' as vpc %}
+{#
+The compute settings of modules/batch/compute, from one table: per item an optional
+field of compute_map, and a compute_<field>_default variable. A module that embeds
+compute (modules/batch/blue_green) takes the same interface with compute_var_item,
+compute_var and compute_map_item, leaving out (exclude) the fields it sets itself.
+Each row: field, type, default, description, validation (allowed values).
+#}
+{% set compute_field_list = [
+  ("image_id", "string", "null", None, None),
+  ("instance_allocation_strategy", "string", '"BEST_FIT"', None, ["BEST_FIT", "BEST_FIT_PROGRESSIVE", "SPOT_CAPACITY_OPTIMIZED", "SPOT_PRICE_CAPACITY_OPTIMIZED"]),
+  ("instance_allocation_type", "string", '"EC2"', None, ["EC2", "FARGATE", "FARGATE_SPOT", "SPOT"]),
+  ("instance_storage_gib", "number", "30", None, None),
+  ("instance_type", "string", "null", None, None),
+  ("job_queue_enabled", "bool", "true", "If false, the compute environment gets no job queue of its own (batch_job_queue_arn is null); queues are then made separately, as with modules/batch/queue", None),
+  ("key_pair_key", "string", "null", None, None),
+  ("max_instances", "number", "1", "For Fargate this is the number of vCPUs", None),
+  ("min_instances", "number", "0", "Ignored for Fargate", None),
+  ("placement_group_id", "string", "null", None, None),
+  ("update_job_termination_enabled", "bool", "false", None, None),
+  ("update_job_timeout_minutes", "number", "null", None, None),
+  ("user_data_command_list", "list(string)", "null", None, None),
+] %}
+
+{% macro compute_var_item(exclude=[]) -%}
+{%- for field, type, default, description, allowed in compute_field_list if field not in exclude %}{{ field }} = optional({{ type }})
+    {% endfor %}{{ vpc.var_item() }}
+{%- endmacro %}
+
+{% macro compute_var(exclude=[]) -%}
+{%- for field, type, default, description, allowed in compute_field_list if field not in exclude %}{% if not loop.first %}
+
+{% endif %}variable "compute_{{ field }}_default" {
+  type    = {{ type }}
+  default = {{ default }}{% if description %}
+  description = "{{ description }}"{% endif %}{% if allowed %}
+  validation {
+    condition     = contains({{ allowed | tojson }}, var.compute_{{ field }}_default)
+    error_message = "Invalid {{ field | replace("_", " ") }}"
+  }{% endif %}
+}
+{%- endfor %}
+{%- endmacro %}
+
+{# Module arguments passing compute_<field>_default through from source. #}
+{% macro compute_map_item(source="var", exclude=[]) -%}
+{%- for field, type, default, description, allowed in compute_field_list if field not in exclude %}{% if not loop.first %}
+  {% endif %}compute_{{ field }}_default = {{ source }}.compute_{{ field }}_default
+{%- endfor %}
+{%- endmacro %}
+
+{# Object attributes copying each per-item field (and its vpc fields) from source. #}
+{% macro compute_item(source="v", exclude=[]) -%}
+{%- for field, type, default, description, allowed in compute_field_list if field not in exclude %}{{ field }} = {{ source }}.{{ field }}
+          {% endfor %}vpc_az_key_list = {{ source }}.vpc_az_key_list
+          vpc_key = {{ source }}.vpc_key
+          vpc_security_group_key_list = {{ source }}.vpc_security_group_key_list
+          vpc_segment_key = {{ source }}.vpc_segment_key
+{%- endmacro %}

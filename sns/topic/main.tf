@@ -37,7 +37,7 @@ resource "aws_sns_topic_subscription" "this_sub" {
   filter_policy                   = null # TODO
   filter_policy_scope             = null # TODO
   protocol                        = each.value.protocol
-  redrive_policy                  = null # TODO
+  redrive_policy                  = each.value.dead_letter_queue_arn == null ? null : jsonencode({ deadLetterTargetArn = each.value.dead_letter_queue_arn })
   raw_message_delivery            = each.value.raw_message_delivery
   subscription_role_arn           = null # For firehose
   topic_arn                       = aws_sns_topic.this_topic[each.value.k_topic].arn

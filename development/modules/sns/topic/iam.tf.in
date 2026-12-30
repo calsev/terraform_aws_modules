@@ -1,23 +1,40 @@
 module "resource_policy" {
   for_each = local.topic_policy_map
   source   = "../../iam/policy/resource/sns/topic"
-  sid_map = {
-    Event = {
-      access = "write"
-      condition_map = {
-        source_account = local.source_account_condition
-        source_arn = {
-          test = "ArnLike"
-          value_list = [
-            "arn:${var.std_map.iam_partition}:events:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:rule/*",
-          ]
-          variable = "aws:SourceArn"
+  sid_map = merge(
+    each.value.allow_events ? { Event = local.event_sid } : {},
+    each.value.allow_cloudwatch ? {
+      CloudWatch = {
+        access      = "write"
+        action_list = ["sns:Publish"]
+        condition_map = {
+          source_account = local.source_account_condition
+          source_arn = {
+            test       = "ArnLike"
+            value_list = ["arn:${var.std_map.iam_partition}:cloudwatch:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:alarm:*"]
+            variable   = "aws:SourceArn"
+          }
         }
+        identifier_list = ["cloudwatch.amazonaws.com"]
+        identifier_type = "Service"
       }
-      identifier_list = ["events.amazonaws.com"]
-      identifier_type = "Service"
-    }
-  }
+    } : {},
+    each.value.ses_configuration_set_name == null ? {} : {
+      Ses = {
+        access = "write"
+        condition_map = {
+          source_account = local.source_account_condition
+          source_arn = {
+            test       = "StringEquals"
+            value_list = ["arn:${var.std_map.iam_partition}:ses:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:configuration-set/${each.value.ses_configuration_set_name}"]
+            variable   = "aws:SourceArn"
+          }
+        }
+        identifier_list = ["ses.amazonaws.com"]
+        identifier_type = "Service"
+      }
+    },
+  )
   sns_topic_name = each.value.name_effective
   std_map        = var.std_map
 }

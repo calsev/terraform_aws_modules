@@ -23,6 +23,7 @@ locals {
   l1_map = {
     for k, v in local.l0_map : k => merge(v, module.name_map.data[k], {
       allow_cloudtrail                           = v.allow_cloudtrail == null ? var.allow_cloudtrail_default : v.allow_cloudtrail
+      allow_cognito                              = v.allow_cognito == null ? var.allow_cognito_default : v.allow_cognito
       allow_iam_delegation                       = v.allow_iam_delegation == null ? var.allow_iam_delegation_default : v.allow_iam_delegation
       custom_key_store_id                        = v.custom_key_store_id == null ? var.key_custom_key_store_id_default : v.custom_key_store_id
       customer_master_key_spec                   = v.customer_master_key_spec == null ? var.key_customer_master_key_spec_default : v.customer_master_key_spec
@@ -48,7 +49,8 @@ locals {
   output_data = {
     for k, v in local.lx_map : k => merge(
       {
-        for k_attr, v_attr in v : k_attr => v_attr if !contains(["iam_policy_json"], k_attr)
+        # allow_cognito and ses_sns_topic_arn show in key_policy_doc instead
+        for k_attr, v_attr in v : k_attr => v_attr if !contains(["allow_cognito", "iam_policy_json", "ses_sns_topic_arn"], k_attr)
       },
       module.key_policy.data[k],
       {

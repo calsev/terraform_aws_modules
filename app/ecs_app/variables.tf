@@ -1,9 +1,5 @@
-variable "alert_enabled_default" {
-  type    = bool
-  default = true
-}
-
 variable "app_map" {
+  # Failure alerts are shared. Configure resource exclusions in the monitoring stack.
   type = map(object({
     app_action_order_default_forward = optional(number)
     action_map = optional(map(object({
@@ -37,7 +33,6 @@ variable "app_map" {
       auth_session_cookie_name                    = optional(string)
       auth_session_timeout_seconds                = optional(number)
     })))
-    alert_enabled                       = optional(bool)
     auto_scaling_num_instances_max      = optional(number)
     auto_scaling_num_instances_min      = optional(number)
     auto_scaling_protect_from_scale_in  = optional(bool)
@@ -142,6 +137,7 @@ variable "app_map" {
         })))
         http_request_method_list = optional(list(string))
         path_pattern_list        = optional(list(string))
+        path_regex_list          = optional(list(string), []) # Whole-path regular expressions
         query_string_map = optional(map(object({
           key_pattern   = optional(string)
           value_pattern = string
@@ -191,7 +187,47 @@ variable "app_map" {
     path_terraform_app_to_repo_root             = optional(string)
     # The app whose pipeline deploys this one, after building the image they share: this app
     # then has no pipeline or image build of its own, and runs that app's image by default
-    pipe_deploy_with_app_key                = optional(string)
+    pipe_deploy_with_app_key = optional(string)
+    # A separate deploy-only pipeline consumes this producer's successful release.
+    deploy_producer = optional(object({
+      pipeline_arn  = string
+      retention_tag = string
+    }))
+    # One-off tasks from this app's task definition, run in parallel after the service deploy
+    # (in ImageManifest for staging versioned apps, otherwise PostDeploy); each fails the pipeline unless its container exits 0
+    post_deploy_task_map = optional(map(object({
+      command_list    = list(string)     # Joined with " && " like the container's command, unless its command_join is false
+      container_key   = optional(string) # Defaults to the only container
+      timeout_minutes = optional(number)
+      # For a task that must not run beside the previous build, such as a destructive
+      # migration. Only on a CodeDeploy blue/green app (one ELB target) with a single
+      # container running the app's own built image. Before starting the task, the action
+      # (wait_for_old_tasks.py) waits, within timeout_minutes, until every non-PRIMARY task
+      # set is scaled to zero, every earlier service task is STOPPED (CodeDeploy reports
+      # success before the old task set even starts to drain), and all live PRIMARY tasks
+      # run the pinned app image from the same PRIMARY revision. The task runs that revision.
+      # If the wait cannot verify it by the deadline, the action fails before launch.
+      # So the container gets ECS_APP_APPROVED_IMAGE_DIGEST, ECS_APP_APPROVED_IMAGE_BUILD_IDS
+      # (comma-separated image label values of the digest's runnable platform
+      # manifests; the image must set that label), ECS_APP_CLUSTER, ECS_APP_SERVICE and
+      # ECS_APP_CONTAINER, and the command must check its own image against them before
+      # doing any work (for example, by reading the build ID from a file baked into the image).
+      # Overlapping runs (a newer execution, a retry, an abandoned action) are the
+      # command's to serialize. Retry a failed task with retry-stage-execution
+      # --stage-name <stage> --retry-mode FAILED_ACTIONS to use the verified serving
+      # revision. Use ImageManifest for grouped staging deployments and PostDeploy elsewhere.
+      # If CodePipeline disallows the retry, run a full deploy.
+      wait_for_old_tasks             = optional(bool, false)
+      wait_for_old_tasks_image_label = optional(string)
+    })))
+    # As post_deploy_task_map, but after manifest publication and before the
+    # service deploy: the task runs the new image while the old tasks still serve (database
+    # migrations), and a failure stops the pipeline before the service deploys
+    pre_deploy_task_map = optional(map(object({
+      command_list    = list(string)
+      container_key   = optional(string)
+      timeout_minutes = optional(number)
+    })))
     provider_instance_warmup_period_s       = optional(number)
     provider_managed_termination_protection = optional(bool)
     provider_step_size_max                  = optional(number)
@@ -229,6 +265,29 @@ variable "app_map" {
       )
     ])
     error_message = "pipe_deploy_with_app_key must name another app in app_map that has its own pipeline (no self-references or chains)"
+  }
+  validation {
+    condition = alltrue(flatten([
+      for k, v in var.app_map : [
+        for k_task, v_task in merge(
+          { for k_pre, v_pre in v.pre_deploy_task_map == null ? {} : v.pre_deploy_task_map : "pre_deploy_${k_pre}" => v_pre },
+          { for k_post, v_post in v.post_deploy_task_map == null ? {} : v.post_deploy_task_map : "post_deploy_${k_post}" => v_post },
+          ) : v.pipe_deploy_with_app_key == null && (
+          v_task.container_key == null ? length(v.container_definition_map) == 1 : contains(keys(v.container_definition_map), v_task.container_key)
+        )
+      ]
+    ]))
+    error_message = "pre_deploy_task_map and post_deploy_task_map need an app with its own pipeline, and a container_key from container_definition_map unless the app has exactly one container"
+  }
+  validation {
+    condition = alltrue(flatten([
+      for app in values(var.app_map) : [
+        for task in values(app.post_deploy_task_map == null ? {} : app.post_deploy_task_map) :
+        # Substituted verbatim into the helper's Python source, so only label-key characters
+        !task.wait_for_old_tasks || can(regex("^[A-Za-z0-9][A-Za-z0-9._-]*$", task.wait_for_old_tasks_image_label))
+      ]
+    ]))
+    error_message = "A task with wait_for_old_tasks must set wait_for_old_tasks_image_label to an image label key (letters, digits, '.', '_' and '-')."
   }
 }
 
@@ -1104,6 +1163,11 @@ variable "monitor_data" {
         name_effective = string
       })
     })
+    # The monitoring stack's shared failure alert rules by family, absent until it applies them
+    failure_alert = optional(map(object({
+      event_rule_arn   = string
+      event_target_arn = string
+    })))
   })
 }
 
@@ -1245,6 +1309,26 @@ variable "pipe_trigger_pull_request_event_list_default" {
   }
 }
 
+variable "pipe_trigger_push_file_path_exclude_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push whose changed files all match one starts no pipeline (among the first 100 files that CodePipeline checks). If null, none is left out."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_exclude_list_default == null ? true : length(var.pipe_trigger_push_file_path_exclude_list_default) >= 1 && length(var.pipe_trigger_push_file_path_exclude_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
+variable "pipe_trigger_push_file_path_list_default" {
+  type        = list(string)
+  default     = null
+  description = "Glob patterns: a push starts the pipeline only if it changes a matching file, among the first 100 that CodePipeline checks. If null, every push does."
+  validation {
+    condition     = var.pipe_trigger_push_file_path_list_default == null ? true : length(var.pipe_trigger_push_file_path_list_default) >= 1 && length(var.pipe_trigger_push_file_path_list_default) <= 8
+    error_message = "CodePipeline allows 1 to 8 file path patterns"
+  }
+}
+
 variable "pipe_variable_map_default" {
   type        = map(string)
   default     = {}
@@ -1275,6 +1359,12 @@ variable "pipe_webhook_secret_is_param_default" {
   type        = bool
   default     = false
   description = "If true, an SSM param will be created, otherwise a SM secret"
+}
+
+variable "post_deploy_task_timeout_minutes_default" {
+  type        = number
+  default     = 15
+  description = "How long a pre- or post-deploy task may take, including waiting for capacity, before it is stopped and fails the pipeline"
 }
 
 variable "role_policy_attach_arn_map_default" {
@@ -1311,13 +1401,15 @@ variable "rule_condition_map_default" {
     })))
     http_request_method_list = optional(list(string))
     path_pattern_list        = optional(list(string))
+    path_regex_list          = optional(list(string), []) # Whole-path regular expressions
     query_string_map = optional(map(object({
       key_pattern   = optional(string)
       value_pattern = string
     })))
     source_ip_list = optional(list(string))
   }))
-  default = {}
+  default     = {}
+  description = "Map of condition name to condition. All conditions must match. The default ecs_app host_match uses the certificate hostname. Set host_header_pattern_list on host_match to specify hosts. An HTTPS rule with no certificate key and a nonempty host_header_pattern_list in any condition skips the default host_match and uses a certificate already on the listener."
 }
 
 variable "rule_host_header_pattern_list_default" {
@@ -1391,6 +1483,7 @@ variable "service_elb_target_map_default" {
       })))
       http_request_method_list = optional(list(string))
       path_pattern_list        = optional(list(string))
+      path_regex_list          = optional(list(string), []) # Whole-path regular expressions
       query_string_map = optional(map(object({
         key_pattern   = optional(string)
         value_pattern = string
@@ -2023,6 +2116,12 @@ variable "task_resource_num_vcpu_default" {
 variable "task_schedule_expression_default" {
   type    = string
   default = null
+}
+
+variable "container_insights_disabled_cluster_keys" {
+  type        = set(string)
+  default     = []
+  description = "App map keys for production EC2 clusters that opt out of Container Insights."
 }
 
 variable "use_fargate" {

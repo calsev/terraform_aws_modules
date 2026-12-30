@@ -1,0 +1,204 @@
+{
+  "containerDefinitions": [
+    {
+      "cpu": 1024,
+      "environment": [
+        {
+          "name": "AWS_DEFAULT_REGION",
+          "value": "region"
+        },
+        {
+          "name": "AWS_REGION",
+          "value": "region"
+        }
+      ],
+      "environmentFiles": [],
+      "essential": true,
+      "image": "123456789012.dkr.ecr.region.amazonaws.com/app:dev",
+      "linuxParameters": {
+        "capabilities": {
+          "add": [],
+          "drop": []
+        },
+        "devices": [],
+        "initProcessEnabled": true
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "app",
+          "awslogs-region": "region",
+          "awslogs-stream-prefix": "app-test-app-dev-region"
+        }
+      },
+      "memoryReservation": 1024,
+      "mountPoints": [
+        {
+          "containerPath": "/var/lib/amazon",
+          "readOnly": false,
+          "sourceVolume": "var_lib_amazon"
+        },
+        {
+          "containerPath": "/var/log/amazon",
+          "readOnly": false,
+          "sourceVolume": "var_log_amazon"
+        }
+      ],
+      "name": "server",
+      "portMappings": [
+        {
+          "containerPort": 80,
+          "hostPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "privileged": false,
+      "readonlyRootFilesystem": true,
+      "secrets": [],
+      "systemControls": [],
+      "volumesFrom": []
+    },
+    {
+      "command": [
+        "run"
+      ],
+      "cpu": 1024,
+      "entryPoint": [
+        "/bin/sh",
+        "-c"
+      ],
+      "environment": [
+        {
+          "name": "AWS_DEFAULT_REGION",
+          "value": "region"
+        },
+        {
+          "name": "AWS_REGION",
+          "value": "region"
+        }
+      ],
+      "environmentFiles": [],
+      "essential": true,
+      "hostname": "worker",
+      "image": "public.ecr.aws/lts/ubuntu:latest",
+      "linuxParameters": {
+        "capabilities": {
+          "add": [],
+          "drop": []
+        },
+        "devices": [],
+        "initProcessEnabled": true
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "app",
+          "awslogs-region": "region",
+          "awslogs-stream-prefix": "app-test-app-dev-region"
+        }
+      },
+      "memoryReservation": 1024,
+      "mountPoints": [
+        {
+          "containerPath": "/var/lib/amazon",
+          "readOnly": false,
+          "sourceVolume": "var_lib_amazon"
+        },
+        {
+          "containerPath": "/var/log/amazon",
+          "readOnly": false,
+          "sourceVolume": "var_log_amazon"
+        }
+      ],
+      "name": "worker",
+      "portMappings": [
+        {
+          "containerPort": 80,
+          "hostPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "privileged": false,
+      "readonlyRootFilesystem": true,
+      "secrets": [],
+      "systemControls": [],
+      "user": "worker",
+      "volumesFrom": []
+    }
+  ],
+  "cpu": "2048",
+  "executionRoleArn": "arn:aws:iam::123456789012:role/task-execution",
+  "family": "app-test-app-dev-region",
+  "memory": "2048",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": [
+    "EC2"
+  ],
+  "tags": [
+    {
+      "key": "Name",
+      "value": "app-test-app-dev-region"
+    }
+  ],
+  "taskRoleArn": "arn:aws:iam::123456789012:role/app",
+  "volumes": [
+    {
+      "dockerVolumeConfiguration": {
+        "autoprovision": false,
+        "driver": "local",
+        "driverOpts": {
+          "type": "tmpfs"
+        },
+        "labels": {
+          "purpose": "cache"
+        },
+        "scope": "shared"
+      },
+      "name": "cache"
+    },
+    {
+      "dockerVolumeConfiguration": {
+        "driver": "local",
+        "scope": "task"
+      },
+      "name": "var_lib_amazon"
+    },
+    {
+      "dockerVolumeConfiguration": {
+        "driver": "local",
+        "scope": "task"
+      },
+      "name": "var_log_amazon"
+    },
+    {
+      "efsVolumeConfiguration": {
+        "authorizationConfig": {
+          "accessPointId": "fsap-0123456789abcdef0",
+          "iam": "ENABLED"
+        },
+        "fileSystemId": "fs-0123456789abcdef0",
+        "rootDirectory": "/",
+        "transitEncryption": "ENABLED",
+        "transitEncryptionPort": 2999
+      },
+      "name": "data"
+    },
+    {
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-0fedcba9876543210",
+        "rootDirectory": "/exports",
+        "transitEncryption": "DISABLED"
+      },
+      "name": "plain"
+    },
+    {
+      "host": {
+        "sourcePath": "/var/run/docker.sock"
+      },
+      "name": "docker_socket"
+    },
+    {
+      "name": "scratch"
+    }
+  ]
+}
