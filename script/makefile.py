@@ -78,7 +78,7 @@ def get_mod_dirs(
     all_mod_dirs: list[str],
 ) -> None:
     """Recursively search for module directories"""
-    if curr_dir == ".terraform" or any(
+    if curr_dir in (".github", ".terraform") or any(
         curr_dir.endswith(postfix) for postfix in module_ignore_postfixes
     ):
         return
