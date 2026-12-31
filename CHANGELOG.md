@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.171.0
+
+### General
+
+* The ECR repository mirror accepts `execute_command_log_encryption_enabled` to control whether ECS Exec requires customer-managed encryption for its CloudWatch logs. Leave it unset to use the ECS compute default.
+
+### Bugfix
+
+* The RDS instance module creates alarms only for instances it creates. Entries with `create_instance = false` return an empty `alarm` map and still expose the computed configuration in `alarm_map`. On upgrade, review the planned removal of existing alarms and set up replacement monitoring for any alarms you still need before applying.
+
 ## 0.170.0
 
 ### General
