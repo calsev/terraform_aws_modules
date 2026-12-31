@@ -3,6 +3,7 @@ variable "bucket_map" {
     allow_access_point                 = optional(bool)
     allow_config_recording             = optional(bool)
     allow_insecure_access              = optional(bool)
+    allow_log_cloudfront_legacy        = optional(bool)
     allow_log_cloudtrail               = optional(bool)
     allow_log_elb                      = optional(bool)
     allow_log_waf                      = optional(bool)
@@ -85,6 +86,12 @@ variable "bucket_allow_config_recording_default" {
 variable "bucket_allow_insecure_access_default" {
   type    = bool
   default = false
+}
+
+variable "bucket_allow_log_cloudfront_legacy_default" {
+  type        = bool
+  default     = false
+  description = "Grant CloudFront legacy standard log delivery full control on this bucket's ACL. Requires enforce_object_ownership = false."
 }
 
 variable "bucket_allow_log_cloudtrail_default" {

@@ -4,24 +4,34 @@ resource "aws_s3_bucket" "this_bucket" {
   tags     = each.value.tags
 }
 
+data "aws_canonical_user_id" "bucket_owner" {
+  count = anytrue([for bucket in local.create_acl_map : bucket.allow_log_cloudfront_legacy]) ? 1 : 0
+}
+
 resource "aws_s3_bucket_acl" "this_bucket_acl" {
   for_each = local.create_acl_map
+  acl      = each.value.allow_log_cloudfront_legacy ? null : "private"
+  bucket   = aws_s3_bucket_ownership_controls.this_bucket_ownership[each.key].bucket
+  region   = var.std_map.aws_region_name
   dynamic "access_control_policy" {
-    for_each = {} # TODO
+    for_each = each.value.allow_log_cloudfront_legacy ? [data.aws_canonical_user_id.bucket_owner[0].id] : []
     content {
-      grant {
-        grantee    = null # TODO
-        permission = null # TODO
+      dynamic "grant" {
+        # CloudFront's awslogsdelivery canonical user for legacy standard logging.
+        for_each = toset([access_control_policy.value, "c4c1ede66af53448b93c283ce9448c4ba468c9432aa01d700d3878632f77d2d0"])
+        content {
+          grantee {
+            id   = grant.value
+            type = "CanonicalUser"
+          }
+          permission = "FULL_CONTROL"
+        }
       }
       owner {
-        id           = null # TODO
-        display_name = null # TODO
+        id = access_control_policy.value
       }
     }
   }
-  acl    = "private" # The ACL is either private or will be disabled
-  bucket = aws_s3_bucket.this_bucket[each.key].id
-  region = var.std_map.aws_region_name
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "this_bucket_encryption" {
@@ -55,6 +65,12 @@ resource "aws_s3_bucket_ownership_controls" "this_bucket_ownership" {
   bucket   = aws_s3_bucket.this_bucket[each.key].id
   rule {
     object_ownership = each.value.enforce_object_ownership ? "BucketOwnerEnforced" : "BucketOwnerPreferred"
+  }
+  lifecycle {
+    precondition {
+      condition     = !each.value.allow_log_cloudfront_legacy || !each.value.enforce_object_ownership
+      error_message = "CloudFront legacy standard logging requires bucket ACLs. Set enforce_object_ownership = false."
+    }
   }
 }
 
