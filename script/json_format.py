@@ -7,8 +7,10 @@ import json
 import os
 import shutil
 
+import typer
 
-def format_json(file_path: str) -> None:
+
+def format_json(file_path: str, no_fmt: bool = False) -> None:
     try:
         with open(file_path) as f:
             content = json.load(f)
@@ -19,33 +21,42 @@ def format_json(file_path: str) -> None:
         print(f"Error formatting {file_path}:\n{e}")
 
 
-def format_dir(dir_path: str) -> None:
-    file_names = sorted(os.listdir(dir_path))
+def format_dir(
+    root_dir: str,
+    no_fmt: bool = False,
+) -> None:
+    print(f"Formatting JSON in {root_dir}")
+    file_names = sorted(os.listdir(root_dir))
     for file_name in file_names:
-        file_path = os.path.join(dir_path, file_name)
+        file_path = os.path.join(root_dir, file_name)
         if os.path.isfile(file_path):
             if file_name.endswith(".raw.json"):
                 print(f"  Copying and formatting {file_path}")
                 formatted_path = file_path.replace(".raw.json", ".json")
                 shutil.copyfile(file_path, formatted_path)
-                format_json(formatted_path)
-            elif file_name.endswith(".json"):
+                format_json(formatted_path, no_fmt)
+            elif not no_fmt and file_name.endswith(".json"):
                 raw_path = file_path.replace(".json", ".raw.json")
                 if os.path.exists(raw_path):
                     print(f"  Skipping {file_path}")
                 else:
-                    format_json(file_path)
+                    format_json(file_path, no_fmt)
         elif os.path.isdir(file_path) and not any(
-            tag in file_name for tag in ["cache", ".git", "venv"]
+            tag in file_name for tag in ["cache", ".git", ".terraform", "venv"]
         ):
-            format_dir(file_path)
+            format_dir(file_path, no_fmt=no_fmt)
 
 
-def main() -> None:
-    root_path = os.path.abspath(".")
-    print(f"Formatting JSON in {root_path}")
-    format_dir(root_path)
+def main(
+    no_fmt: bool = typer.Option(
+        False,
+    ),
+    root_dir: str = typer.Option(
+        ".",
+    ),
+) -> None:
+    format_dir(**locals())
 
 
 if __name__ == "__main__":
-    main()
+    typer.run(main)
