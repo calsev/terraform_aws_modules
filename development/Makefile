@@ -82,7 +82,7 @@ worker-metric:
 
 py-lint:
 	$(FULL) black --check ..
-	$(FULL) isort --check ..
+	$(FULL) isort --settings-path pyproject.toml --check ..
 	$(FULL) flake8 ..
 	$(FULL) pyright .
 
