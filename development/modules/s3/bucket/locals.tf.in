@@ -44,6 +44,7 @@ locals {
       allow_access_point                = v.allow_access_point == null ? var.bucket_allow_access_point_default : v.allow_access_point
       allow_config_recording            = v.allow_config_recording == null ? var.bucket_allow_config_recording_default : v.allow_config_recording
       allow_insecure_access             = v.allow_insecure_access == null ? var.bucket_allow_insecure_access_default : v.allow_insecure_access
+      allow_log_cloudfront_legacy       = v.allow_log_cloudfront_legacy == null ? var.bucket_allow_log_cloudfront_legacy_default : v.allow_log_cloudfront_legacy
       allow_log_cloudtrail              = v.allow_log_cloudtrail == null ? var.bucket_allow_log_cloudtrail_default : v.allow_log_cloudtrail
       allow_log_elb                     = v.allow_log_elb == null ? var.bucket_allow_log_elb_default : v.allow_log_elb
       allow_log_waf                     = v.allow_log_waf == null ? var.bucket_allow_log_waf_default : v.allow_log_waf
@@ -145,7 +146,7 @@ locals {
   output_data = {
     for k, v in local.lx_map : k => merge(
       {
-        for k_bucket, v_bucket in v : k_bucket => v_bucket if !contains(["deny_object_write_map", "policy_create", "sid_map", "sid_map_l1", "sid_map_l2"], k_bucket)
+        for k_bucket, v_bucket in v : k_bucket => v_bucket if !contains(["allow_log_cloudfront_legacy", "deny_object_write_map", "policy_create", "sid_map", "sid_map_l1", "sid_map_l2"], k_bucket)
       },
       {
         bucket_arn              = aws_s3_bucket.this_bucket[k].arn

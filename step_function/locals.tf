@@ -45,7 +45,7 @@ locals {
         definition_doc = jsondecode(v.definition_json)
         log            = module.log.data[k]
         machine_arn    = aws_sfn_state_machine.this_machine[k].arn
-        policy         = module.machine_policy[k].data
+        policy         = module.machine_policy.data[k]
         role           = module.machine_role[k].data
       }
     )
