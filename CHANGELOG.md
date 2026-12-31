@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.170.0
+
+### General
+
+* Publish an annotated version tag after each release merges into main.
+* Add tooling for shared Terraform provider locks, stack dependency ordering, and interrupt handling for Terraform commands.
+* S3 buckets can grant CloudFront legacy standard log delivery with `allow_log_cloudfront_legacy`. Enable bucket ACLs with `enforce_object_ownership = false` before using this setting.
+
+### Bugfix
+
+* Cognito identity pool roles accept data containing just the identity pool ID.
+* Fix the IAM policy ARN and document outputs for mobile analytics and the policy output for Step Functions.
+* Fail before writing rendered Terraform when a tracked generated file has lost its template.
+* Honor no-format markers in nested JSON and use the development isort settings in lint.
+* Correct underscore-to-hyphen bucket names in S3 imports and exclude deposed objects from Terraform plan totals.
+
 ## 0.169.0
 
 ### New modules
