@@ -289,11 +289,15 @@ run "uncreated_instance_uses_configured_storage" {
   }
 
   assert {
-    condition     = output.data["large"].alarm["storage_space"].statistic_threshold_value == 5 * 1024 * 1024 * 1024
+    condition     = length(module.alarm.data) == 0 && length(output.data["large"].alarm) == 0 && length(output.data["small"].alarm) == 0
+    error_message = "Instances that the module does not create must not produce alarms."
+  }
+  assert {
+    condition     = output.data["large"].alarm_map["storage_space"].statistic_threshold_value == 5 * 1024 * 1024 * 1024
     error_message = "An instance the module does not create must take 10% of its configured 50 GiB."
   }
   assert {
-    condition     = output.data["small"].alarm["storage_space"].statistic_threshold_value == 3 * 1024 * 1024 * 1024
+    condition     = output.data["small"].alarm_map["storage_space"].statistic_threshold_value == 3 * 1024 * 1024 * 1024
     error_message = "An instance the module does not create must take the 3 GiB floor over 10% of 25 GiB."
   }
 }
