@@ -3,7 +3,7 @@
 {{ name.map() }}
 
 locals {
-  {{ alarm.create(dimension="DBInstanceIdentifier", alarm_map="local.alarm_map_effective[k]") }}
+  {{ alarm.create(dimension="DBInstanceIdentifier", alarm_map="local.alarm_map_effective[k]", condition="v.create_instance") }}
   alarm_map_effective = {
     for k, v in local.lx_map : k => {
       for k_alarm, v_alarm in v.alarm_map : k_alarm => merge(v_alarm, {
@@ -124,7 +124,7 @@ locals {
       v,
       module.password_secret.data[k],
       {
-        {{ alarm.out() }}
+        {{ alarm.out(condition="v.create_instance") }}
         alarm_map      = local.alarm_map_effective[k]
         db_domain_name = v.create_instance ? aws_db_instance.this_db[k].address : null
         db_arn         = v.create_instance ? aws_db_instance.this_db[k].arn : null
