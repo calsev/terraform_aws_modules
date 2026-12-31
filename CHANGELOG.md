@@ -13,6 +13,7 @@
 * Cognito identity pool roles accept data containing just the identity pool ID.
 * Fix the IAM policy ARN and document outputs for mobile analytics and the policy output for Step Functions.
 * Fail before writing rendered Terraform when a tracked generated file has lost its template.
+* Skip GitHub workflow directories when generating Terraform lint targets.
 * Honor no-format markers in nested JSON and use the development isort settings in lint.
 * Correct underscore-to-hyphen bucket names in S3 imports and exclude deposed objects from Terraform plan totals.
 
