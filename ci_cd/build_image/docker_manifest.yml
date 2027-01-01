@@ -1,0 +1,13 @@
+# ImageManifest for an app that sets image_docker_context_path: publishes the tag that the
+# app runs, from the images this execution built. Terraform applies this spec.
+version: 0.2
+env:
+  shell: bash
+  exported-variables:
+    - PUBLISHED_DIGEST
+phases:
+  build:
+    commands:
+      - aws ecr get-login-password | docker login --username AWS --password-stdin "$${${repo_key}%%/*}"
+      - docker buildx imagetools create --tag "$${${repo_key}}:$${${tag_key}:?}"%{ for digest_key in digest_key_list } "$${${repo_key}}@$${${digest_key}:?}"%{ endfor }
+      - PUBLISHED_DIGEST=$(aws ecr batch-get-image --repository-name "$${${repo_key}#*/}" --image-ids "imageTag=$${${tag_key}}" --query 'images[0].imageId.imageDigest' --output text) && [[ "$PUBLISHED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] && export PUBLISHED_DIGEST || { echo "Missing digest for $${${repo_key}}:$${${tag_key}}" >&2; exit 1; }

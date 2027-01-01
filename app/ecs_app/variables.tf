@@ -162,6 +162,7 @@ variable "app_map" {
     iam_instance_profile_arn                    = optional(string)
     iam_role_arn_execution                      = optional(string)
     image_build_arch_list                       = optional(list(string)) # Keep both arches unless one cannot work; see build_image_build_arch_list_default
+    image_docker_context_path                   = optional(string)       # See build_image_docker_context_path_default
     image_ecr_repo_key                          = optional(string)
     image_environment_key_arch                  = optional(string)
     image_environment_key_repo_url              = optional(string)
@@ -349,6 +350,12 @@ variable "build_image_build_arch_list_default" {
     condition     = length(setsubtract(toset(var.build_image_build_arch_list_default), toset(["amd", "arm"]))) == 0
     error_message = "Invalid architectures"
   }
+}
+
+variable "build_image_docker_context_path_default" {
+  type        = string
+  default     = null
+  description = "The directory, relative to the root of the repo, that holds the Dockerfile and its build context. If set, the pipeline builds and publishes the image with the module's own build specs, and every build spec input is ignored. If null, the repo must provide the specs."
 }
 
 variable "build_image_ecr_repo_key_default" {
@@ -1216,8 +1223,8 @@ variable "name_suffix_default" {
 
 variable "pipe_build_artifact_name_default" {
   type        = string
-  default     = null
-  description = "The name of the artifact that contains the site directory to sync"
+  default     = "SourceArtifact"
+  description = "The name of the input artifact of each deploy action. Defaults to the source of the pipeline."
 }
 
 variable "pipe_build_data_key_default" {

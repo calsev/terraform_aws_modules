@@ -289,20 +289,6 @@ resource "local_file" "deploy_script" {
   content         = each.value.deploy_script
   filename        = "${path.root}/${each.value.path_terraform_app_to_deploy_script}"
   file_permission = "0755"
-  # Checks of the app's wait_for_old_tasks tasks, here because every app has this resource
-  lifecycle {
-    precondition {
-      condition = !each.value.wait_for_old_tasks_enabled || (
-        each.value.deployment_uses_codedeploy &&
-        each.value.deployment_style_use_blue_green &&
-        length(each.value.container_definition_map) == 1 &&
-        alltrue([for v_container in values(each.value.container_definition_map) : v_container.image == null]) &&
-        each.value.image_build_enabled &&
-        each.value.image_has_default
-      )
-      error_message = "wait_for_old_tasks needs a CodeDeploy blue/green app (one ELB target) with its own image build and a single container running the app's own image"
-    }
-  }
 }
 
 resource "local_file" "deploy_spec" {
@@ -312,12 +298,21 @@ resource "local_file" "deploy_spec" {
   file_permission = "0644"
 }
 
+# Lists the tags rather than reading one image, as a missing tag must not fail the plan
+data "aws_ecr_images" "app_image" {
+  for_each        = local.create_image_lookup_map
+  region          = each.value.region
+  registry_id     = each.value.registry_id
+  repository_name = each.value.repository_name
+}
+
 module "image_build" {
   source                                        = "../../ci_cd/build_image"
   build_code_star_connection_key_default        = var.pipe_source_code_star_connection_key_default
   build_environment_size_default                = var.build_environment_size_default
   build_environment_variable_map_default        = var.build_environment_variable_map_default
   build_image_build_arch_list_default           = var.build_image_build_arch_list_default
+  build_image_docker_context_path_default       = var.build_image_docker_context_path_default
   build_image_ecr_repo_key_default              = var.build_image_ecr_repo_key_default
   build_image_environment_key_arch_default      = var.build_image_environment_key_arch_default
   build_image_environment_key_prefix_default    = var.build_image_environment_key_prefix_default

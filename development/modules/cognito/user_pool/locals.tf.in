@@ -12,6 +12,18 @@ locals {
       user_pool_id = aws_cognito_user_pool.this_pool[k_pool].id
     })
   }
+  create_client_style_list = flatten([
+    for k_pool, v_pool in local.create_domain_map : [
+      for k_client, _ in v_pool.client_app_map : {
+        k_all    = "${k_pool}_${k_client}"
+        k_client = k_client
+        k_pool   = k_pool
+      }
+    ] if v_pool.managed_login_version == 2
+  ])
+  create_client_style_map = {
+    for v in local.create_client_style_list : v.k_all => v
+  }
   create_domain_map = {
     for k, v in local.lx_map : k => v if v.dns_from_zone_key != null
   }
@@ -54,6 +66,7 @@ locals {
       lambda_kms_key_arn                                = v.lambda_kms_key_arn == null ? var.pool_lambda_kms_key_arn_default : v.lambda_kms_key_arn
       lambda_pre_token_generation_version = v.lambda_pre_token_generation_version == null ? var.pool_lambda_pre_token_generation_version_default : v.lambda_pre_token_generation_version
       lambda_trigger_map                                = merge(var.pool_lambda_trigger_map_default, v.lambda_trigger_map == null ? {} : v.lambda_trigger_map)
+      managed_login_version = v.managed_login_version == null ? var.pool_managed_login_version_default : v.managed_login_version
       mfa_configuration                                 = v.mfa_configuration == null ? var.pool_mfa_configuration_default : v.mfa_configuration
       mfa_email_enabled = v.mfa_email_enabled == null ? var.pool_mfa_email_enabled_default : v.mfa_email_enabled
       mfa_email_message_template = v.mfa_email_message_template == null ? var.pool_mfa_email_message_template_default : v.mfa_email_message_template
@@ -152,6 +165,11 @@ locals {
         dns_alias               = v.dns_from_zone_key == null ? null : module.domain_alias.data[k]
         lambda_permission       = module.lambda_permission[k].data
         log                     = module.pool_log.data[k]
+        login_style_map = {
+          for v_style in local.create_client_style_list : v_style.k_client => {
+            managed_login_branding_id = aws_cognito_managed_login_branding.client_style[v_style.k_all].managed_login_branding_id
+          } if v_style.k_pool == k
+        }
         user_group              = module.pool_group.data[k]
         user_pool_arn           = aws_cognito_user_pool.this_pool[k].arn
         user_pool_client        = module.pool_client.data[k]

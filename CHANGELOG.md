@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.172.0
+
+### General
+
+* The ECS app and image build modules can build and publish an app's image without build specs in the repo. Set `image_docker_context_path`, or its default, to the directory that holds the Dockerfile.
+* The ECS app module starts no task until the image tag its service runs exists in ECR. The deploy stage then sets the configured count, so a new app needs one apply and one pipeline run. Terraform lists the tags of the app's repository on each plan, which needs `ecr:ListImages`. If the tag of a running service is gone, the next apply scales the service to zero. `DAEMON` services have no count and are unaffected. Apply the updated pipeline before the next release, as its deploy stage needs the new settings and permission.
+* The rolling deploy stage of the ECS app module runs from the applied pipeline alone. The generated deploy script and spec go, and `path_repo_root_to_spec_directory` and `path_terraform_app_to_repo_root` are needed only for CodeDeploy apps. On upgrade, apply before you remove the generated files from the repo, as the earlier pipeline still reads them.
+* The deploy actions of the ECS app module take the pipeline's `SourceArtifact` unless `build_artifact_name` or its default names another artifact.
+* The user pool module can choose the version of the sign-in pages on its domain with `managed_login_version`. Version 2, managed login, gives every client of the pool Cognito's default style. Pools that leave it unset are unchanged.
+
 ## 0.171.2
 
 ### Bugfix

@@ -185,6 +185,7 @@ variable "pool_map" {
       firehose_stream_arn = optional(string)
       s3_bucket_key       = optional(string)
     })))
+    managed_login_version            = optional(number)
     mfa_configuration                = optional(string)
     mfa_email_enabled                = optional(bool)
     mfa_email_message_template       = optional(string)
@@ -460,6 +461,16 @@ variable "pool_log_map_default" {
       firehose_stream_arn = null
       s3_bucket_key       = null
     }
+  }
+}
+
+variable "pool_managed_login_version_default" {
+  type        = number
+  default     = null
+  description = "The version of the sign-in pages on a pool's domain: 1 for the classic pages or 2 for managed login, which needs the ESSENTIALS or PLUS tier. With 2, every client of the pool gets Cognito's default style. Null declares nothing: a domain keeps its version, and a new domain gets Cognito's default. Ignored for a pool without a domain."
+  validation {
+    condition     = var.pool_managed_login_version_default == null ? true : contains([1, 2], var.pool_managed_login_version_default)
+    error_message = "Invalid managed login version"
   }
 }
 

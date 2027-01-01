@@ -1,0 +1,15 @@
+# ImageBuild for an app that sets image_docker_context_path: one build per architecture,
+# on a machine of that architecture. Terraform applies this spec.
+version: 0.2
+env:
+  shell: bash
+  exported-variables:
+    - PUBLISHED_DIGEST
+phases:
+  build:
+    commands:
+      - aws ecr get-login-password | docker login --username AWS --password-stdin "$${${repo_key}%%/*}"
+      - docker build --platform "$${${arch_key}:?}" --label "org.opencontainers.image.revision=$CODEBUILD_RESOLVED_SOURCE_VERSION" --tag "$${${repo_key}}:$${${tag_key}:?}" ${jsonencode(context_path)}
+      - docker push "$${${repo_key}}:$${${tag_key}}"
+      # The manifest takes this digest, as the next execution can move the tag first
+      - PUBLISHED_DIGEST=$(docker image inspect --format '{{index .RepoDigests 0}}' "$${${repo_key}}:$${${tag_key}}") && PUBLISHED_DIGEST="$${PUBLISHED_DIGEST#*@}" && [[ "$PUBLISHED_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] && export PUBLISHED_DIGEST || { echo "Missing digest for $${${repo_key}}:$${${tag_key}}" >&2; exit 1; }

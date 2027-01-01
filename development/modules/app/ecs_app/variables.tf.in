@@ -339,8 +339,8 @@ variable "deployment_style_use_blue_green_default" {
 
 variable "pipe_build_artifact_name_default" {
   type        = string
-  default     = null
-  description = "The name of the artifact that contains the site directory to sync"
+  default     = "SourceArtifact"
+  description = "The name of the input artifact of each deploy action. Defaults to the source of the pipeline."
 }
 
 variable "pipe_build_data_key_default" {
