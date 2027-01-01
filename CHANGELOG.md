@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.171.2
+
+### Bugfix
+
+* The Lambda function module waits for its S3 archive upload before creating or updating the function.
+
 ## 0.171.1
 
 ### Bugfix
