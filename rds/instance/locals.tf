@@ -29,7 +29,7 @@ locals {
         }
         k_all = "${k}_${k_alarm}"
       })
-    ]
+    ] if v.create_instance
   ])
   create_alarm_x_map = {
     for v in local.create_alarm_1_list : v.k_all => v
@@ -155,7 +155,7 @@ locals {
       module.password_secret.data[k],
       {
         alarm = {
-          for k_alarm, v_alarm in v.alarm_map : k_alarm => module.alarm.data["${k}_${k_alarm}"]
+          for k_alarm, v_alarm in v.alarm_map : k_alarm => module.alarm.data["${k}_${k_alarm}"] if v.create_instance
         }
         alarm_map      = local.alarm_map_effective[k]
         db_domain_name = v.create_instance ? aws_db_instance.this_db[k].address : null

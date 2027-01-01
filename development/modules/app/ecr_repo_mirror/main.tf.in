@@ -11,8 +11,9 @@ module "computation" {
   source = "../../ecs/compute"
   compute_map = {
     (var.task_name) = {
-      instance_type = var.instance_type
-      min_instances = var.min_instances
+      execute_command_log_encryption_enabled = var.execute_command_log_encryption_enabled
+      instance_type                          = var.instance_type
+      min_instances                          = var.min_instances
     }
   }
   monitor_data                        = var.monitor_data

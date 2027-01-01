@@ -3,6 +3,12 @@ variable "ecr_repo_name" {
   default = "ecr_repo_mirror"
 }
 
+variable "execute_command_log_encryption_enabled" {
+  type        = bool
+  default     = null
+  description = "Whether ECS Exec requires customer-managed encryption on its CloudWatch log group. Null uses the ECS compute default."
+}
+
 {{ iam.data() }}
 
 variable "instance_type" {
