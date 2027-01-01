@@ -42,7 +42,7 @@ variable "function_map" {
     source_package_s3_bucket_name                    = optional(string)
     source_package_s3_object_hash                    = optional(string) # TODO: Calc for local, this for S3
     source_package_s3_object_key                     = optional(string) # Defaults to ${var.function_source_package_s3_object_key_base_default}/deployment_package_${key}zip
-    source_package_s3_object_version                 = optional(number)
+    source_package_s3_object_version                 = optional(string)
     source_package_snap_start_enabled                = optional(bool)
     tenant_isolation_mode                            = optional(string)
     timeout_seconds                                  = optional(number)
@@ -223,7 +223,7 @@ variable "function_source_package_s3_object_key_base_default" {
 }
 
 variable "function_source_package_s3_object_version_default" {
-  type        = number
+  type        = string
   default     = null
   description = "Ignored if an archive or directory is provided"
 }

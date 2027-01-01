@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.171.1
+
+### Bugfix
+
+* The Lambda function module accepts string S3 object version IDs for both per-function packages and the module default.
+
 ## 0.171.0
 
 ### General
