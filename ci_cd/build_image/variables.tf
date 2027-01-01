@@ -63,6 +63,7 @@ variable "repo_map" {
     build_environment_size          = optional(string)       # e.g. small, medium, large
     export_deploy_digest            = optional(bool, false)  # Use this module's manifest spec, not the commit's: see image_manifest_deploy.yml
     image_build_arch_list           = optional(list(string)) # Keep both arches unless one cannot work; see build_image_build_arch_list_default
+    image_docker_context_path       = optional(string)       # See build_image_docker_context_path_default
     image_ecr_repo_key              = optional(string)
     image_environment_key_arch      = optional(string)
     image_environment_key_repo_url  = optional(string)
@@ -124,6 +125,12 @@ variable "build_image_build_arch_list_default" {
     condition     = length(setsubtract(toset(var.build_image_build_arch_list_default), toset(["amd", "arm"]))) == 0
     error_message = "Invalid architectures"
   }
+}
+
+variable "build_image_docker_context_path_default" {
+  type        = string
+  default     = null
+  description = "The directory, relative to the root of the repo, that holds the Dockerfile and its build context. If set, the pipeline builds and publishes the image with the module's own build specs, and every build spec input is ignored. If null, the repo must provide the specs."
 }
 
 variable "build_image_ecr_repo_key_default" {

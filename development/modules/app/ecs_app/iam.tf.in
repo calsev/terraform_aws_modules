@@ -78,6 +78,12 @@ module "code_build_role" {
           Resource  = [module.ecs_task.data[each.key].role.iam_role_arn, module.ecs_task.data[each.key].iam_role_arn_execution]
         },
         {
+          # Sets the configured count, as the service has no tasks until its image exists
+          Action   = ["ecs:UpdateService"]
+          Effect   = "Allow"
+          Resource = ["arn:${var.std_map.iam_partition}:ecs:${var.std_map.aws_region_name}:${var.std_map.aws_account_id}:service/${local.ecs_cluster_data[each.key].name_effective}/${module.ecs_service.data[each.key].name_effective}"]
+        },
+        {
           Action   = ["ecr:BatchGetImage", "ecr:DescribeImages", "ecr:GetLifecyclePolicy", "ecr:ListImages", "ecr:PutImage"]
           Effect   = "Allow"
           Resource = [each.value.image_repository_arn]

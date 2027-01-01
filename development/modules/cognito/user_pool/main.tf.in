@@ -189,6 +189,7 @@ resource "aws_cognito_user_pool_domain" "domain" {
   for_each        = local.create_domain_map
   certificate_arn = each.value.acm_certificate_arn
   domain          = each.value.dns_from_fqdn
+  managed_login_version = each.value.managed_login_version
   user_pool_id    = aws_cognito_user_pool.this_pool[each.key].id
 }
 
@@ -213,6 +214,14 @@ module "pool_client" {
   client_refresh_token_validity_hours_default   = var.client_refresh_token_validity_hours_default
   pool_map                                      = local.create_client_map
   std_map                                       = var.std_map
+}
+
+# Without a style, a client's managed login pages do not load
+resource "aws_cognito_managed_login_branding" "client_style" {
+  for_each                    = local.create_client_style_map
+  client_id                   = module.pool_client.data[each.value.k_pool].client_app_map[each.value.k_client].client_app_id
+  use_cognito_provided_values = true
+  user_pool_id                = aws_cognito_user_pool.this_pool[each.value.k_pool].id
 }
 
 module "pool_group" {

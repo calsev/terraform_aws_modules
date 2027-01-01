@@ -153,6 +153,17 @@ def deploy(arn: str, repository: str, selected: str) -> None:
         "--image-ids",
         f"imageDigest={selected}",
     )["images"][0]
+    # Terraform gives a service no tasks until its image exists, which is now.
+    aws(
+        "ecs",
+        "update-service",
+        "--cluster",
+        os.environ["RELEASE_CLUSTER"],
+        "--service",
+        os.environ["RELEASE_SERVICE"],
+        "--desired-count",
+        os.environ["RELEASE_DESIRED_COUNT"],
+    )
     spec = json.loads(os.environ["RELEASE_APP_SPEC"])
     spec["Resources"][0]["TargetService"]["Properties"]["TaskDefinition"] = arn
     deployment = aws(

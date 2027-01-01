@@ -59,6 +59,9 @@ locals {
           RELEASE_APPLICATION      = module.codedeploy_app.data[k].name_effective
           RELEASE_DEPLOYMENT_GROUP = module.codedeploy_group.data[k].name_effective
           RELEASE_APP_SPEC         = jsonencode(local.create_file_app_spec_1_map[k].app_spec)
+          RELEASE_CLUSTER          = local.ecs_cluster_data[k].name_effective
+          RELEASE_SERVICE          = module.ecs_service.data[k].name_effective
+          RELEASE_DESIRED_COUNT    = tostring(v.desired_count)
           }, v.deploy_producer == null ? {} : {
           RELEASE_PRODUCER_PIPELINE = reverse(split(":", v.deploy_producer.pipeline_arn))[0]
           RELEASE_PRODUCER_TAG      = v.deploy_producer.retention_tag
@@ -75,6 +78,35 @@ locals {
         }
       }
     }) if v.deployment_uses_codedeploy && v.image_has_default
+  }
+  # Inline, so the stage never depends on files in the deployed commit
+  rolling_buildspec = {
+    for k, v in local.lx_map : k => yamlencode({
+      version = 0.2
+      env = {
+        shell              = "bash"
+        exported-variables = ["DEPLOYMENT_ID"]
+      }
+      phases = {
+        build = {
+          commands = [
+            join(" ", concat(
+              [
+                "DEPLOYMENT_ID=$(aws ecs update-service",
+                "--cluster ${local.ecs_cluster_data[k].name_effective}",
+                "--service ${module.ecs_service.data[k].name_effective}",
+                "--force-new-deployment",
+              ],
+              # The service has no tasks until its image exists, see create_service_map
+              var.service_scheduling_strategy_default == "DAEMON" ? [] : ["--desired-count ${v.desired_count}"],
+              ["--query \"service.deployments[?status=='PRIMARY'] | [0].id\" --output text)"],
+            )),
+            "echo \"Started $DEPLOYMENT_ID\"",
+            "export DEPLOYMENT_ID",
+          ]
+        }
+      }
+    }) if !v.deployment_uses_codedeploy
   }
   ci_cd_deploy_data_map = {
     for k, v in local.lx_map : k => {
@@ -99,7 +131,7 @@ locals {
             environment_type            = "cpu-arm-amazon-small" # This just creates a deployment, so cheap as possible
             iam_role_arn                = module.code_build_role[k].data.iam_role_arn
             input_artifact_list         = [v.build_artifact_name]
-            source_build_spec           = lookup(local.release_buildspec, k, v.path_repo_root_to_deploy_spec)
+            source_build_spec           = v.deployment_uses_codedeploy ? lookup(local.release_buildspec, k, v.path_repo_root_to_deploy_spec) : local.rolling_buildspec[k]
             source_type                 = "CODEPIPELINE"
             vpc_security_group_key_list = v.vpc_security_group_key_list_instance
           }
@@ -339,26 +371,34 @@ locals {
   }
   create_file_deploy_script_map = {
     for k, v in local.create_file_app_spec_1_map : k => merge(v, {
-      deploy_script = v.deployment_uses_codedeploy ? templatefile("${path.module}/deploy_script_codedeploy.sh", {
+      deploy_script = templatefile("${path.module}/deploy_script_codedeploy.sh", {
         codedeploy_application_name = module.codedeploy_app.data[k].name_effective
         deployment_group_name       = module.codedeploy_group.data[k].name_effective
         app_spec_content            = replace(jsonencode(v.app_spec), "\"", "\\\"")
         app_spec_sha256             = sha256(jsonencode(v.app_spec))
-        }) : templatefile("${path.module}/deploy_script_ecs.sh", {
-        ecs_cluster_name = local.ecs_cluster_data[k].name_effective
-        ecs_service_name = module.ecs_service.data[k].name_effective
       })
-    })
+    }) if v.deployment_uses_codedeploy
   }
   create_file_deploy_spec_map = {
     for k, v in local.lx_map : k => merge(v, {
       deploy_spec = templatefile("${path.module}/deploy_spec.yml", {
         path_repo_root_to_deploy_script = v.path_repo_root_to_deploy_script
       })
-    })
+    }) if v.deployment_uses_codedeploy
+  }
+  create_image_lookup_map = {
+    for k, v in local.lx_map : k => {
+      # An ARN is arn:<partition>:ecr:<region>:<account>:repository/<name>
+      region          = split(":", v.image_repository_arn)[3]
+      registry_id     = split(":", v.image_repository_arn)[4]
+      repository_name = trimprefix(split(":", v.image_repository_arn)[5], "repository/")
+    } if v.image_has_default
   }
   create_service_map = {
     for k, v in local.lx_map : k => merge(v, {
+      # A task cannot start before its image exists. The pipeline publishes the image, and then
+      # its deploy stage sets the configured count.
+      desired_count = anytrue([for v_container in values(v.container_definition_map) : v_container.image == null]) && !lookup(local.image_tag_exists_map, k, true) ? 0 : v.desired_count
     })
   }
   create_target_1_list = flatten([
@@ -382,7 +422,12 @@ locals {
       ecs_cluster_key = k
     })
   }
-  ecs_cluster_data               = var.use_fargate ? module.fargate_cluster.data : module.ecs_cluster.data
+  ecs_cluster_data = var.use_fargate ? module.fargate_cluster.data : module.ecs_cluster.data
+  image_tag_exists_map = {
+    for k, v in data.aws_ecr_images.app_image : k => anytrue([
+      for image in v.image_ids : image.image_tag == local.lx_map[k].image_tag_base
+    ])
+  }
   wait_for_old_tasks_script_path = "/tmp/ecs_app_wait_for_old_tasks.py"
   wait_for_old_tasks_script      = file("${path.module}/wait_for_old_tasks.py")
   l0_map = {
@@ -421,7 +466,7 @@ locals {
       pipe_deploy_app_key_list         = sort([for k_with, v_with in local.l0_map : k_with if v_with.pipe_deploy_with_app_key == k])
       path_include_env                 = v.path_include_env == null ? var.app_path_include_env_default : v.path_include_env
       path_repo_root_to_spec_directory = v.path_repo_root_to_spec_directory == null ? var.app_path_repo_root_to_spec_directory_default : v.path_repo_root_to_spec_directory
-      path_terraform_app_to_repo_root  = trim(v.path_terraform_app_to_repo_root == null ? var.app_path_terraform_app_to_repo_root_default : v.path_terraform_app_to_repo_root, "/")
+      path_terraform_app_to_repo_root  = v.path_terraform_app_to_repo_root == null ? var.app_path_terraform_app_to_repo_root_default == null ? null : trim(var.app_path_terraform_app_to_repo_root_default, "/") : trim(v.path_terraform_app_to_repo_root, "/")
       post_deploy_task_map = {
         for k_task, v_task in v.post_deploy_task_map == null ? {} : v.post_deploy_task_map : k_task => merge(v_task, {
           action_name     = join("", [for word in split("_", k_task) : title(word)])
@@ -457,10 +502,10 @@ locals {
     for k, v in local.l0_map : k => {
       deployment_uses_codedeploy          = local.l2_map[k].deployment_controller_type == "CODE_DEPLOY"
       deployment_style_use_blue_green     = local.l2_map[k].deployment_controller_type == "CODE_DEPLOY" ? v.deployment_style_use_blue_green == null ? var.deployment_style_use_blue_green_default : v.deployment_style_use_blue_green : false
-      path_repo_root_to_deploy_script     = "${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.sh"
-      path_repo_root_to_deploy_spec       = "${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.yml"
-      path_terraform_app_to_deploy_script = "${local.l1_map[k].path_terraform_app_to_repo_root}/${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.sh"
-      path_terraform_app_to_deploy_spec   = "${local.l1_map[k].path_terraform_app_to_repo_root}/${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.yml"
+      path_repo_root_to_deploy_script     = local.l2_map[k].deployment_controller_type != "CODE_DEPLOY" ? null : "${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.sh"
+      path_repo_root_to_deploy_spec       = local.l2_map[k].deployment_controller_type != "CODE_DEPLOY" ? null : "${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.yml"
+      path_terraform_app_to_deploy_script = local.l2_map[k].deployment_controller_type != "CODE_DEPLOY" ? null : "${local.l1_map[k].path_terraform_app_to_repo_root}/${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.sh"
+      path_terraform_app_to_deploy_spec   = local.l2_map[k].deployment_controller_type != "CODE_DEPLOY" ? null : "${local.l1_map[k].path_terraform_app_to_repo_root}/${local.l1_map[k].path_repo_root_to_spec_directory}/${k}_deploy${local.l2_map[k].path_env_suffix}.yml"
       # Scope image verification and retention writes to the app's repository.
       image_repository_arn = !local.l2_map[k].image_has_default ? null : format(
         "arn:%s:ecr:%s:%s:repository/%s",

@@ -60,6 +60,9 @@ module "ecs_service" {
   service_map                                                    = local.create_service_map
   std_map                                                        = var.std_map
   {{ vpc.map_item() }}
+
+  # ECS requires the target group to be attached to the load balancer.
+  depends_on = [module.elb_listener]
 }
 
 module "codedeploy_app" {
@@ -104,20 +107,6 @@ resource "local_file" "deploy_script" {
   content         = each.value.deploy_script
   filename        = "${path.root}/${each.value.path_terraform_app_to_deploy_script}"
   file_permission = "0755"
-  # Checks of the app's wait_for_old_tasks tasks, here because every app has this resource
-  lifecycle {
-    precondition {
-      condition = !each.value.wait_for_old_tasks_enabled || (
-        each.value.deployment_uses_codedeploy &&
-        each.value.deployment_style_use_blue_green &&
-        length(each.value.container_definition_map) == 1 &&
-        alltrue([for v_container in values(each.value.container_definition_map) : v_container.image == null]) &&
-        each.value.image_build_enabled &&
-        each.value.image_has_default
-      )
-      error_message = "wait_for_old_tasks needs a CodeDeploy blue/green app (one ELB target) with its own image build and a single container running the app's own image"
-    }
-  }
 }
 
 resource "local_file" "deploy_spec" {
@@ -125,6 +114,14 @@ resource "local_file" "deploy_spec" {
   content         = each.value.deploy_spec
   filename        = "${path.root}/${each.value.path_terraform_app_to_deploy_spec}"
   file_permission = "0644"
+}
+
+# Lists the tags rather than reading one image, as a missing tag must not fail the plan
+data "aws_ecr_images" "app_image" {
+  for_each        = local.create_image_lookup_map
+  region          = each.value.region
+  registry_id     = each.value.registry_id
+  repository_name = each.value.repository_name
 }
 
 module "image_build" {
