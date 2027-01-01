@@ -124,6 +124,8 @@ resource "aws_lambda_function" "this_function" {
     security_group_ids          = each.value.vpc_security_group_id_list
     subnet_ids                  = each.value.vpc_subnet_id_list
   }
+
+  depends_on = [aws_s3_object.package]
 }
 
 module "alarm" {
