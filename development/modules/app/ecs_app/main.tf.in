@@ -60,6 +60,9 @@ module "ecs_service" {
   service_map                                                    = local.create_service_map
   std_map                                                        = var.std_map
   {{ vpc.map_item() }}
+
+  # ECS requires the target group to be attached to the load balancer.
+  depends_on = [module.elb_listener]
 }
 
 module "codedeploy_app" {

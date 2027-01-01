@@ -10,6 +10,10 @@
 * The deploy actions of the ECS app module take the pipeline's `SourceArtifact` unless `build_artifact_name` or its default names another artifact.
 * The user pool module can choose the version of the sign-in pages on its domain with `managed_login_version`. Version 2, managed login, gives every client of the pool Cognito's default style. Pools that leave it unset are unchanged.
 
+### Bugfix
+
+* The ECS app module waits for the load balancer listener rules to attach target groups before creating the services that use them.
+
 ## 0.171.2
 
 ### Bugfix

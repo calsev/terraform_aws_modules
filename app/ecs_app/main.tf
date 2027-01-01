@@ -230,6 +230,9 @@ module "ecs_service" {
   vpc_key_default                                                = var.vpc_key_default
   vpc_security_group_key_list_default                            = var.vpc_security_group_key_list_default
   vpc_segment_key_default                                        = var.vpc_segment_key_default
+
+  # ECS requires the target group to be attached to the load balancer.
+  depends_on = [module.elb_listener]
 }
 
 module "codedeploy_app" {
