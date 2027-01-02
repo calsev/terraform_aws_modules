@@ -86,20 +86,38 @@ run "forecast_ignores_a_historical_period" {
 
   variables {
     budget_map = {
-      forecast = {
+      explicit = {
         auto_adjustment_map = {
           forecast = {
             auto_adjust_type                    = "FORECAST"
-            historical_budget_adjustment_period = 3
+            historical_budget_adjustment_period = "3"
           }
         }
+      }
+      inherited = {}
+    }
+    budget_auto_adjustment_map_default = {
+      forecast = {
+        auto_adjust_type                    = "FORECAST"
+        historical_budget_adjustment_period = "3"
       }
     }
   }
 
   assert {
-    condition     = length(aws_budgets_budget.this_budget["forecast"].auto_adjust_data[0].historical_options) == 0
+    condition = alltrue([
+      for key in ["explicit", "inherited"] : length(aws_budgets_budget.this_budget[key].auto_adjust_data[0].historical_options) == 0
+    ])
     error_message = "Forecast budgets must omit the historical block even when a period is set."
+  }
+
+  # Typing the period as a number is what rejects nonnumeric values, which
+  # expect_failures cannot check. jsonencode tells the number 3 from the string "3".
+  assert {
+    condition = alltrue([
+      for key in ["explicit", "inherited"] : jsonencode(output.data[key].auto_adjustment_map["forecast"].historical_budget_adjustment_period) == "3"
+    ])
+    error_message = "Both inputs must convert the period to a number."
   }
 }
 
