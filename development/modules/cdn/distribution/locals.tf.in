@@ -145,7 +145,6 @@ locals {
   l3_map = {
     for k, v in var.domain_map : k => {
       alias_name_list_final                 = local.l1_map[k].dns_alias_enabled ? local.l2_map[k].alias_name_list : []
-      logging_destination_arn               = local.l1_map[k].logging_bucket_key == null ? null : join("/", compact(["arn:${var.std_map.iam_partition}:s3:::${local.l2_map[k].logging_bucket_name}", trimsuffix(local.l1_map[k].logging_object_prefix, "/")]))
       response_cors_allowed_origin_list_all = local.l2_map[k].response_cors_allowed_origin_list == ["*"] ? local.l2_map[k].response_cors_allowed_origin_list : concat([for fqdn in local.l2_map[k].alias_name_list : "https://${fqdn}"], local.l2_map[k].response_cors_allowed_origin_list) # Include aliases even without DNS enabled
       response_security_header_content_policy_final = join(" ", [
         for k_src, v_src in local.l2_map[k].response_security_header_content_policy_origin_map_all : "${k_src} ${join(" ", v_src)};"

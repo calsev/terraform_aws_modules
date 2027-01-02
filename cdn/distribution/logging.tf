@@ -16,7 +16,10 @@ resource "aws_cloudwatch_log_delivery_destination" "this_log_destination" {
 
   delivery_destination_configuration {
     # Without a prefix, CloudFront delivers under AWSLogs/<account-id>/CloudFront/.
-    destination_resource_arn = each.value.logging_destination_arn
+    destination_resource_arn = join("/", compact([
+      "arn:${var.std_map.iam_partition}:s3:::${each.value.logging_bucket_name}",
+      trimsuffix(each.value.logging_object_prefix, "/"),
+    ]))
   }
 }
 

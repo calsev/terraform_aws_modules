@@ -40,10 +40,12 @@
     `aws_cloudwatch_log_delivery_destination.this_log_destination`, and
     `aws_cloudwatch_log_delivery.this_log_delivery` at the distribution's
     module and instance address. For `app/web_static`, use its nested
-    `module.cdn` and the site key. Verify the plan keeps all three resources
-    and leaves other deliveries alone. A source named differently from the
-    distribution ID is planned for replacement. Detach its deliveries before
-    replacing it, since AWS refuses to delete an attached source. Hold the
+    `module.cdn` and the site key. When the AWS provider defaults to another
+    region, append `@us-east-1` to the source name, destination name, and
+    delivery ID passed to `terraform import`. Verify the plan keeps all three
+    resources and leaves other deliveries alone. Terraform plans to replace a
+    source named differently from the distribution ID. Detach its deliveries
+    before replacing it, since AWS refuses to delete an attached source. Hold the
     switch if this would interrupt another delivery until its owner has a
     migration plan.
 
