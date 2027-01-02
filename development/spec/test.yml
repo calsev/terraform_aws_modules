@@ -5,9 +5,9 @@ phases:
       python: 3.14
     commands:
       - cd development
-      - ./script/install_tf_and_tflint.sh
       - export BASE_PY=$(which python) # Don't bother with Pyenv versions
       - make env-install
+      - ./script/install_tf_and_tflint.sh
   build:
     commands:
       - make lint

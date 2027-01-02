@@ -9,11 +9,12 @@ import os
 import shutil
 import typing
 
-import hcl2
 import s3path  # type: ignore
 import typer
 
 from script.plan import run_command_as_process  # type: ignore
+
+from .tflint_plugins import configured_plugins
 
 BUCKET = "cdn-bucket.calsev.com"
 
@@ -27,20 +28,7 @@ def get_bin_versions() -> tuple[str, str]:
 
 
 def get_linters(system: str, arch: str) -> dict[str, dict[str, str]]:
-    with open("development/.tflint.hcl") as f:
-        linter_data = typing.cast(
-            dict[str, list[dict[str, dict[str, str]]]],
-            hcl2.load(
-                f,
-                serialization_options=hcl2.SerializationOptions(
-                    strip_string_quotes=True
-                ),
-            ),
-        )
-    linter_list: list[dict[str, dict[str, str]]] = linter_data["plugin"]
-    linter_map: dict[str, dict[str, str]] = {}
-    for linter in linter_list:
-        linter_map.update(**linter)
+    linter_map = configured_plugins()
     for linter_name, linter_data in linter_map.items():
         linter_data["archive_name"] = (
             f"tflint_ruleset_{linter_name}_{system}_{arch}_{linter_data['version']}.zip"
