@@ -3,7 +3,7 @@ variable "budget_map" {
     account_id = optional(string)
     auto_adjustment_map = optional(map(object({
       auto_adjust_type                    = optional(string)
-      historical_budget_adjustment_period = optional(string)
+      historical_budget_adjustment_period = optional(number)
     })))
     budget_type                          = optional(string)
     cost_filter_list_map                 = optional(map(list(string)))
@@ -49,7 +49,7 @@ variable "budget_account_id_default" {
 variable "budget_auto_adjustment_map_default" {
   type = map(object({
     auto_adjust_type                    = optional(string)
-    historical_budget_adjustment_period = optional(string)
+    historical_budget_adjustment_period = optional(number)
   }))
   default = {}
 }

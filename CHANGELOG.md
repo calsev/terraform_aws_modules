@@ -5,7 +5,8 @@
 ### General
 
 * `budget/budget` now uses `historical_budget_adjustment_period` for
-  `HISTORICAL` auto-adjustment. Historical budgets require a period.
+  `HISTORICAL` auto-adjustment. Historical budgets require a period, which is now
+  a number.
 * **Breaking:** `budget/budget` removes the provider-computed
   `last_auto_adjust_time` and `historical_lookback_available_period_list` fields
   from its inputs and from `auto_adjustment_map` in the `data` output. Existing

@@ -6,9 +6,9 @@ resource "aws_budgets_budget" "this_budget" {
     content {
       auto_adjust_type = auto_adjust_data.value.auto_adjust_type
       dynamic "historical_options" {
-        for_each = auto_adjust_data.value.auto_adjust_type == "HISTORICAL" ? [auto_adjust_data.value] : []
+        for_each = auto_adjust_data.value.auto_adjust_type != "HISTORICAL" ? {} : { this = {} }
         content {
-          budget_adjustment_period = historical_options.value.historical_budget_adjustment_period
+          budget_adjustment_period = auto_adjust_data.value.historical_budget_adjustment_period
         }
       }
     }
