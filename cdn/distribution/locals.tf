@@ -66,6 +66,9 @@ locals {
   create_alias_x_map = {
     for v in local.create_alias_1_list : v.k_dns => v
   }
+  create_log_map = {
+    for k, v in local.lx_map : k => v if v.logging_bucket_key != null
+  }
   l0_map = {
     for k, v in var.domain_map : k => v
   }
@@ -153,12 +156,49 @@ locals {
   l3_map = {
     for k, v in var.domain_map : k => {
       alias_name_list_final                 = local.l1_map[k].dns_alias_enabled ? local.l2_map[k].alias_name_list : []
+      logging_destination_arn               = local.l1_map[k].logging_bucket_key == null ? null : join("/", compact(["arn:${var.std_map.iam_partition}:s3:::${local.l2_map[k].logging_bucket_name}", trimsuffix(local.l1_map[k].logging_object_prefix, "/")]))
       response_cors_allowed_origin_list_all = local.l2_map[k].response_cors_allowed_origin_list == ["*"] ? local.l2_map[k].response_cors_allowed_origin_list : concat([for fqdn in local.l2_map[k].alias_name_list : "https://${fqdn}"], local.l2_map[k].response_cors_allowed_origin_list) # Include aliases even without DNS enabled
       response_security_header_content_policy_final = join(" ", [
         for k_src, v_src in local.l2_map[k].response_security_header_content_policy_origin_map_all : "${k_src} ${join(" ", v_src)};"
       ])
     }
   }
+  # The legacy W3C columns, in file order.
+  log_record_field_list = [
+    "date",
+    "time",
+    "x-edge-location",
+    "sc-bytes",
+    "c-ip",
+    "cs-method",
+    "cs(Host)",
+    "cs-uri-stem",
+    "sc-status",
+    "cs(Referer)",
+    "cs(User-Agent)",
+    "cs-uri-query",
+    "cs(Cookie)",
+    "x-edge-result-type",
+    "x-edge-request-id",
+    "x-host-header",
+    "cs-protocol",
+    "cs-bytes",
+    "time-taken",
+    "x-forwarded-for",
+    "ssl-protocol",
+    "ssl-cipher",
+    "x-edge-response-result-type",
+    "cs-protocol-version",
+    "fle-status",
+    "fle-encrypted-fields",
+    "c-port",
+    "time-to-first-byte",
+    "x-edge-detailed-result-type",
+    "sc-content-type",
+    "sc-content-len",
+    "sc-range-start",
+    "sc-range-end",
+  ]
   lx_map = {
     for k, v in var.domain_map : k => merge(local.l1_map[k], local.l2_map[k], local.l3_map[k])
   }

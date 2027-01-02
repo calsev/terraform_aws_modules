@@ -116,7 +116,7 @@ run "standard_logging" {
   }
 
   assert {
-    condition     = alltrue([for distribution in aws_cloudfront_distribution.this_distribution : try(distribution.logging_config[0].bucket, "") == ""])
+    condition     = alltrue([for distribution in aws_cloudfront_distribution.this_distribution : try(coalesce(distribution.logging_config[0].bucket), null) == null])
     error_message = "No distribution should have a legacy logging bucket."
   }
 
