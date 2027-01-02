@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.173.0
+
+### General
+
+* The minimum AWS provider version is 6.57.1. Secrets Manager secret outputs and VPC peering by VPC ID use attributes that older versions do not provide. If your lock file selects an older version, update your AWS provider constraint and run `terraform init -upgrade`.
+
 ## 0.172.1
 
 ### General
