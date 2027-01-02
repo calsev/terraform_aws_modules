@@ -5,8 +5,12 @@
 ### General
 
 * `budget/budget` now uses `historical_budget_adjustment_period` for
-  `HISTORICAL` auto-adjustment. Historical budgets require a period, which is now
-  a number.
+  `HISTORICAL` auto-adjustment. Historical budgets require a period.
+* **Breaking:** `budget/budget` now types `historical_budget_adjustment_period`
+  as a number in `budget_map` and `budget_auto_adjustment_map_default`. Terraform
+  still accepts numeric strings such as `"3"` and rejects nonnumeric values for
+  both `HISTORICAL` and `FORECAST` entries. The period in `auto_adjustment_map`
+  in the module's `data` output changes from a string to a number.
 * **Breaking:** `budget/budget` removes the provider-computed
   `last_auto_adjust_time` and `historical_lookback_available_period_list` fields
   from its inputs and from `auto_adjustment_map` in the `data` output. Existing
