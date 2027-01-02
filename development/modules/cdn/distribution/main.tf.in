@@ -135,11 +135,13 @@ resource "aws_cloudfront_distribution" "this_distribution" {
   http_version    = each.value.http_version_max_supported
   is_ipv6_enabled = each.value.ipv6_enabled
   dynamic "logging_config" {
-    for_each = each.value.logging_bucket_name == null ? {} : { this = {} }
+    # CloudFront uses IncludeCookies for both logging versions. The provider
+    # disables legacy logging with an empty bucket and drops a cookie-off block on read.
+    for_each = each.value.logging_bucket_key != null && each.value.logging_include_cookies ? [true] : []
     content {
-      bucket          = "${each.value.logging_bucket_name}.s3.amazonaws.com"
-      include_cookies = each.value.logging_include_cookies
-      prefix          = each.value.logging_object_prefix
+      bucket          = ""
+      include_cookies = true
+      prefix          = ""
     }
   }
   # ordered_cache_behavior # TODO

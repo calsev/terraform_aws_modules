@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.174.0
+
+### General
+
+* **Breaking:** `cdn/distribution` and `app/web_static` use CloudFront standard
+  logging v2 for distributions with a logging bucket. Delivery is managed in
+  `us-east-1` and still uses the configured S3 bucket. The cookie setting carries
+  over. Distributions without a logging bucket keep logging disabled.
+
+  **Before upgrading**
+
+  - Verify that the bucket belongs to the distribution's account and that its
+    name has no dots. Hold the upgrade until you have a supported bucket.
+  - Update the Terraform-managed bucket policy before switching. Allow
+    `delivery.logs.amazonaws.com` to call `s3:GetBucketAcl` on the bucket and
+    `s3:PutObject` under the effective object path, with the
+    `s3:x-amz-acl = bucket-owner-full-control` condition on writes. Scope both
+    grants to the distribution's account (`aws:SourceAccount`) and to
+    `arn:aws:logs:us-east-1:<account-id>:*` (`aws:SourceArn`). The bucket
+    module's `allow_log_waf` supplies these grants for any prefix when its stack
+    runs in `us-east-1`. For a bucket stack in another region, supply the
+    `us-east-1` grants in its managed policy. If AWS appends a missing statement,
+    incorporate that grant into the Terraform policy and review the bucket stack
+    plan before the next apply so Terraform retains the grant. With SSE-KMS, use
+    a customer managed KMS key and grant the delivery service use of it in the
+    key policy.
+  - Give the deployer the CloudWatch Logs permissions in `us-east-1` to put,
+    get, describe and delete delivery sources and destinations, and to create,
+    get, describe, update and delete deliveries. Include `logs:TagResource`,
+    `logs:UntagResource` and `logs:ListTagsForResource` for delivery resource
+    tags. The deployer also needs `cloudfront:AllowVendedLogDeliveryForResource`
+    and, where AWS must add statements, `s3:GetBucketPolicy` and `s3:PutBucketPolicy`.
+  - Use `aws logs describe-delivery-sources --region us-east-1` to find a
+    source for the distribution ARN and `aws logs describe-deliveries --region us-east-1`
+    to list its attached deliveries. To adopt a matching setup, import the source
+    and destination by name and the delivery by ID into
+    `aws_cloudwatch_log_delivery_source.this_log_source`,
+    `aws_cloudwatch_log_delivery_destination.this_log_destination`, and
+    `aws_cloudwatch_log_delivery.this_log_delivery` at the distribution's
+    module and instance address. For `app/web_static`, use its nested
+    `module.cdn` and the site key. Verify the plan keeps all three resources
+    and leaves other deliveries alone. A source named differently from the
+    distribution ID is planned for replacement. Detach its deliveries before
+    replacing it, since AWS refuses to delete an attached source. Hold the
+    switch if this would interrupt another delivery until its owner has a
+    migration plan.
+
+  **When switching**
+
+  - The direct switch can lose log lines. Keep the legacy bucket ACL grant
+    until v2 records arrive and legacy files stop.
+  - A custom prefix, with or without a trailing slash, keeps its legacy S3
+    folder. An empty prefix moves logs from the bucket root to
+    `AWSLogs/<account-id>/CloudFront/`.
+  - The new files use tab-delimited W3C with the 33 legacy columns in this order:
+    `date`, `time`, `x-edge-location`, `sc-bytes`, `c-ip`, `cs-method`,
+    `cs(Host)`, `cs-uri-stem`, `sc-status`, `cs(Referer)`, `cs(User-Agent)`,
+    `cs-uri-query`, `cs(Cookie)`, `x-edge-result-type`, `x-edge-request-id`,
+    `x-host-header`, `cs-protocol`, `cs-bytes`, `time-taken`, `x-forwarded-for`,
+    `ssl-protocol`, `ssl-cipher`, `x-edge-response-result-type`,
+    `cs-protocol-version`, `fle-status`, `fle-encrypted-fields`, `c-port`,
+    `time-to-first-byte`, `x-edge-detailed-result-type`, `sc-content-type`,
+    `sc-content-len`, `sc-range-start`, `sc-range-end`. The file header can
+    differ. Check any reader that depends on the legacy header.
+
 ## 0.173.1
 
 ### Bugfix
