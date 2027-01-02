@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.176.0
+
+### General
+
+* `budget/budget` now uses `historical_budget_adjustment_period` for
+  `HISTORICAL` auto-adjustment. Historical budgets require a period.
+* **Breaking:** `budget/budget` removes the provider-computed
+  `last_auto_adjust_time` and `historical_lookback_available_period_list` fields
+  from its inputs and from `auto_adjustment_map` in the `data` output. Existing
+  input objects that contain those fields still plan, and Terraform discards the
+  extra fields.
+* **Breaking:** Removed the unusable `iam/policy/name_map` module.
+
 ## 0.175.0
 
 ### General

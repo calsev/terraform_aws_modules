@@ -151,6 +151,7 @@ tf-lint: tflint-install
 	cd ../batch/queue/tests && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../budget && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../budget/budget && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
+	cd ../budget/budget/tests && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../cdn && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../cdn/cache_policy && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../cdn/distribution && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
@@ -337,7 +338,6 @@ tf-lint: tflint-install
 	cd ../iam/policy/identity/textract && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../iam/policy/managed && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../iam/policy/map && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
-	cd ../iam/policy/name_map && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../iam/policy/resource && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../iam/policy/resource/access_resource && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../iam/policy/resource/cw && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
