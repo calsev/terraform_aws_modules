@@ -289,6 +289,27 @@ run "a_rolling_service_with_its_image_gets_the_configured_count" {
   }
 }
 
+run "a_rolling_service_in_an_empty_repository_waits_for_its_image" {
+  command = plan
+
+  # The provider reads a repository with no images as null. A mock cannot return a null list
+  # (Terraform 1.14 crashes on one), so this checks the empty list, and a live plan against an
+  # empty repository checks the null.
+  override_data {
+    target = data.aws_ecr_images.app_image
+    values = { image_ids = [] }
+  }
+
+  variables {
+    service_deployment_controller_type_default = "ECS"
+  }
+
+  assert {
+    condition     = local.create_service_map["api"].desired_count == 0
+    error_message = "A service whose repository holds no image must get no tasks."
+  }
+}
+
 run "an_image_of_another_origin_needs_no_tag" {
   command = plan
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.173.1
+
+### Bugfix
+
+* The ECS app module plans when the app's ECR repository exists but holds no image. The provider reads such a repository's images as null, which the image tag check could not iterate. The service gets no tasks until the pipeline publishes its tag.
+
 ## 0.173.0
 
 ### General
