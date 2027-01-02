@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.175.0
+
+### General
+
+* **Breaking:** Image build and static web pipelines no longer wait at a manual
+  approval (stage `Terraform`, action `Apply`) in environments starting with `st`
+  or `pr`, and the `ci_cd/apply_gate` module that defined it is removed. This
+  covers `ci_cd/build_image`, `app/ecs_app` with an image build, and
+  `app/web_static`. The next apply removes the stage from existing pipelines.
+  Releases started by a configured push trigger then proceed without that wait.
+
+  **If you rely on the approval**
+
+  In the same upgrade, append your own manual approval as the last stage of the
+  app's or site's existing `build_stage_list`. It then runs where the old one
+  did, just before `ImageBuild` or `Deploy`. Set `input_artifact_list = []`,
+  because actions take `SourceArtifact` by default and an approval takes none.
+
+  ```terraform
+  build_stage_list = [
+    # Your existing stages
+    {
+      action_map = {
+        Apply = {
+          category            = "Approval"
+          configuration       = { CustomData = "Approve once Terraform is applied" }
+          input_artifact_list = []
+          owner               = "AWS"
+          provider            = "Manual"
+          version             = "1"
+        }
+      }
+      name = "Terraform"
+    },
+  ]
+  ```
+
+  **Releases in progress during the apply**
+
+  When a pipeline's definition changes, CodePipeline cancels active `SUPERSEDED`
+  and `QUEUED` executions after their in-progress actions finish. `PARALLEL`
+  executions can continue on the old definition and may still wait at the old
+  approval. To run a waiting release through the updated pipeline, start a new
+  execution after the apply.
+
 ## 0.174.0
 
 ### General

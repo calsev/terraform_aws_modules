@@ -1,5 +1,5 @@
-# Where a pipeline's Terraform gate (modules/ci_cd/apply_gate) sits among the image
-# stages: in a stg or prd pipeline, before ImageBuild. Only stg records completion.
+# The image stages start with ImageBuild in every environment: the module adds no approval
+# of its own. Only stg records completion.
 
 mock_provider "aws" {
   override_during = plan
@@ -68,18 +68,18 @@ variables {
   }
 }
 
-run "a_stg_pipeline_waits_before_the_image_build" {
+run "a_stg_pipeline_starts_with_the_image_build" {
   command = plan
 
   assert {
-    condition     = join(" > ", [for stage in output.data["app"].build_stage_list : stage.name]) == "Terraform > ImageBuild > ImageManifest"
-    error_message = "A stg image pipeline must wait for its Terraform run before ImageBuild."
+    condition     = join(" > ", [for stage in output.data["app"].build_stage_list : stage.name]) == "ImageBuild > ImageManifest"
+    error_message = "A stg image pipeline must add no stage before ImageBuild."
   }
 
   assert {
     condition = (
-      output.data["app"].build_stage_list[2].action_map.Deploy.configuration_build_environment_map.BUILD_AMD_DIGEST.value == "#{ImageBuildAmd.PUBLISHED_DIGEST}" &&
-      output.data["app"].build_stage_list[2].action_map.Deploy.configuration_build_environment_map.BUILD_ARM_DIGEST.value == "#{ImageBuildArm.PUBLISHED_DIGEST}" &&
+      output.data["app"].build_stage_list[1].action_map.Deploy.configuration_build_environment_map.BUILD_AMD_DIGEST.value == "#{ImageBuildAmd.PUBLISHED_DIGEST}" &&
+      output.data["app"].build_stage_list[1].action_map.Deploy.configuration_build_environment_map.BUILD_ARM_DIGEST.value == "#{ImageBuildArm.PUBLISHED_DIGEST}" &&
       one(output.data["app"].completion_stage_list).name == "ImageComplete" &&
       one(output.data["app"].completion_stage_list).action_map.Complete.configuration_build_project_key == "pipe_image_complete" &&
       one(output.data["app"].completion_stage_list).action_map.Complete.configuration_build_environment_map.COMPLETION_DIGEST.value == "#{ImageManifestDeploy.PUBLISHED_DIGEST}" &&
@@ -90,7 +90,7 @@ run "a_stg_pipeline_waits_before_the_image_build" {
   }
 }
 
-run "a_prd_pipeline_waits_before_the_image_build" {
+run "a_prd_pipeline_starts_with_the_image_build" {
   command = plan
 
   variables {
@@ -116,12 +116,12 @@ run "a_prd_pipeline_waits_before_the_image_build" {
   }
 
   assert {
-    condition     = join(" > ", [for stage in output.data["app"].build_stage_list : stage.name]) == "Terraform > ImageBuild > ImageManifest"
-    error_message = "A prd image pipeline must wait for its Terraform run before ImageBuild."
+    condition     = join(" > ", [for stage in output.data["app"].build_stage_list : stage.name]) == "ImageBuild > ImageManifest"
+    error_message = "A prd image pipeline must add no stage before ImageBuild."
   }
 }
 
-run "a_dev_pipeline_does_not_wait" {
+run "a_dev_pipeline_starts_with_the_image_build" {
   command = plan
 
   variables {
@@ -148,6 +148,6 @@ run "a_dev_pipeline_does_not_wait" {
 
   assert {
     condition     = join(" > ", [for stage in output.data["app"].build_stage_list : stage.name]) == "ImageBuild > ImageManifest"
-    error_message = "A dev image pipeline must not wait for a Terraform run."
+    error_message = "A dev image pipeline must add no stage before ImageBuild."
   }
 }

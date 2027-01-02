@@ -97,11 +97,6 @@ override_module {
 }
 
 override_module {
-  target  = module.image_build.module.apply_gate
-  outputs = { data = { stage_list = [] } }
-}
-
-override_module {
   target  = module.image_build.module.image_build_role
   outputs = { data = { iam_role_arn = "arn:aws:iam::123456789012:role/image" } }
 }

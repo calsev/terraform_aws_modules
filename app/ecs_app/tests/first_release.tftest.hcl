@@ -1,5 +1,6 @@
 # An app's first release: one apply, then one pipeline run. The service has no tasks until
-# the tag it runs is published, and the deploy stage sets the configured count.
+# the tag it runs is published, and the deploy stage sets the configured count. The pipeline
+# module is real, so its output shows the assembled stages.
 
 mock_provider "aws" {
   override_during = plan
@@ -20,8 +21,17 @@ mock_provider "random" {
 }
 
 override_module {
-  target  = module.code_build
-  outputs = { data = { api = { build_map = { pipe_deploy = { name_effective = "unused" } } } } }
+  target = module.code_build
+  outputs = {
+    data = {
+      api = {
+        build_map = {
+          pipe_deploy                 = { name_effective = "unused" }
+          pipe_post_deploy_migrations = { name_effective = "unused" }
+        }
+      }
+    }
+  }
 }
 
 override_module {
@@ -30,8 +40,16 @@ override_module {
 }
 
 override_module {
-  target  = module.code_pipe
-  outputs = { data = { api = {} } }
+  target  = module.code_pipe.module.code_pipe_role
+  outputs = { data = { iam_role_arn = "arn:aws:iam::123456789012:role/pipe" } }
+}
+
+override_module {
+  target = module.code_pipe.module.code_pipe.module.webhook_secret
+  outputs = {
+    data       = { api_webhook = {} }
+    secret_map = { api_webhook = "unused" }
+  }
 }
 
 override_module {
@@ -98,11 +116,6 @@ override_module {
 }
 
 override_module {
-  target  = module.image_build.module.apply_gate
-  outputs = { data = { stage_list = [] } }
-}
-
-override_module {
   target  = module.image_build.module.image_build_role
   outputs = { data = { iam_role_arn = "arn:aws:iam::123456789012:role/image" } }
 }
@@ -141,9 +154,16 @@ variables {
       name_effective = "artifact"
       policy         = { policy_map = {} }
     }
-    code_star = { connection = {} }
-    log       = { log_group_name = "unused", policy_map = {} }
-    policy    = { vpc_net = { iam_policy_arn = "unused" } }
+    code_star = {
+      connection = {
+        github = {
+          connection_arn = "arn:aws:codestar-connections:us-east-1:123456789012:connection/test"
+          policy_map     = {}
+        }
+      }
+    }
+    log    = { log_group_name = "unused", policy_map = {} }
+    policy = { vpc_net = { iam_policy_arn = "unused" } }
     role = {
       build  = { basic = { iam_role_arn = "unused" } }
       deploy = { ecs = { iam_role_arn = "unused" } }
@@ -209,7 +229,9 @@ variables {
       gpu = { name_effective = "unused", policy_map = {} }
     }
   }
-  rule_priority_default = 22000
+  pipe_source_code_star_connection_key_default = "github"
+  pipe_source_repository_id_default            = "example/app"
+  rule_priority_default                        = 22000
   std_map = {
     access_title_map               = {}
     aws_account_id                 = "123456789012"
@@ -386,4 +408,47 @@ run "a_rolling_app_cannot_wait_for_old_tasks" {
   }
 
   expect_failures = [output.data]
+}
+
+run "a_callers_approval_holds_the_image_build" {
+  command = plan
+
+  variables {
+    app_map = {
+      api = {
+        build_stage_list = [
+          {
+            action_map = {
+              Approve = {
+                category            = "Approval"
+                configuration       = { CustomData = "Waits" }
+                input_artifact_list = []
+                owner               = "AWS"
+                provider            = "Manual"
+                version             = "1"
+              }
+            }
+            name = "Gate"
+          },
+        ]
+        container_definition_map = { server = {} }
+      }
+    }
+    service_deployment_controller_type_default = "ECS"
+  }
+
+  assert {
+    condition     = join(" > ", slice([for stage in module.code_pipe.data["api"].code_pipe.stage_list : stage.name], 0, 2)) == "Gate > ImageBuild"
+    error_message = "An approval last in build_stage_list must run just before ImageBuild."
+  }
+
+  assert {
+    condition = (
+      module.code_pipe.data["api"].code_pipe.stage_list[0].action_map.Approve.category == "Approval" &&
+      module.code_pipe.data["api"].code_pipe.stage_list[0].action_map.Approve.provider == "Manual" &&
+      module.code_pipe.data["api"].code_pipe.stage_list[0].action_map.Approve.configuration == tomap({ CustomData = "Waits" }) &&
+      length(module.code_pipe.data["api"].code_pipe.stage_list[0].action_map.Approve.input_artifact_list) == 0
+    )
+    error_message = "The caller's approval must reach the pipeline unchanged, with no input artifact."
+  }
 }
