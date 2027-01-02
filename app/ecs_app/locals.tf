@@ -425,7 +425,8 @@ locals {
   ecs_cluster_data = var.use_fargate ? module.fargate_cluster.data : module.ecs_cluster.data
   image_tag_exists_map = {
     for k, v in data.aws_ecr_images.app_image : k => anytrue([
-      for image in v.image_ids : image.image_tag == local.lx_map[k].image_tag_base
+      # A repository with no images reads as null, not as an empty list
+      for image in v.image_ids == null ? [] : v.image_ids : image.image_tag == local.lx_map[k].image_tag_base
     ])
   }
   wait_for_old_tasks_script_path = "/tmp/ecs_app_wait_for_old_tasks.py"
