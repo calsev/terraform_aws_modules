@@ -6,7 +6,7 @@ terraform {
     }
     aws = { # tflint-ignore: terraform_unused_required_providers
       source  = "hashicorp/aws"
-      version = ">= 6.20"
+      version = ">= 6.57.1"
     }
     external = {
       source  = "hashicorp/external"
