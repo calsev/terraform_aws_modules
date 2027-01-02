@@ -6,7 +6,6 @@ arch=$(dpkg-architecture -q DEB_BUILD_ARCH)
 tf_ver=$(cat ver_tf)
 tflint_ver=$(cat ver_tflint)
 bucket=cdn-bucket.calsev.com
-plugin_dir="${TFLINT_PLUGIN_DIR:-${HOME}/.tflint.d/plugins}"
 plugins=$(.venv/bin/python script/tflint_plugins.py)
 
 if [ -x "$(command -v terraform)" ] && [[ "$(terraform --version)" =~ $tf_ver ]]; then
@@ -18,8 +17,8 @@ else
   sudo mv -f terraform /usr/local/bin/terraform
 fi
 
-if tflint_output=$(tflint --version 2>/dev/null) &&
-    [[ ${tflint_output%%$'\n'*} == "TFLint version $tflint_ver" ]]; then
+# Match the whole line: an outdated TFLint also prints the latest version
+if tflint --version 2>/dev/null | grep -qxF "TFLint version $tflint_ver"; then
   echo TFLint installed, skipping
 else
   aws s3 cp --no-progress "s3://$bucket/installer/tflint_${sys}_${arch}_${tflint_ver}" tflint
@@ -32,7 +31,7 @@ terraform --version
 tflint --version
 
 while read -r name source version; do
-  plugin_bin="$plugin_dir/$source/$version/tflint-ruleset-$name"
+  plugin_bin="${HOME}/.tflint.d/plugins/$source/$version/tflint-ruleset-$name"
   if [ -f "$plugin_bin" ]; then
     echo "tflint-ruleset-$name installed, skipping"
   else
