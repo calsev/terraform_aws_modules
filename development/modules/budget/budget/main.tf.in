@@ -6,13 +6,11 @@ resource "aws_budgets_budget" "this_budget" {
     content {
       auto_adjust_type = auto_adjust_data.value.auto_adjust_type
       dynamic "historical_options" {
-        for_each = {}
+        for_each = auto_adjust_data.value.auto_adjust_type != "HISTORICAL" ? {} : { this = {} }
         content {
-          budget_adjustment_period   = historical_options.value.historical_budget_adjustment_period
-          lookback_available_periods = historical_options.value.historical_lookback_available_period_list
+          budget_adjustment_period = auto_adjust_data.value.historical_budget_adjustment_period
         }
       }
-      last_auto_adjust_time = auto_adjust_data.value.last_auto_adjust_time
     }
   }
   budget_type = each.value.budget_type
