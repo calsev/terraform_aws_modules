@@ -160,8 +160,6 @@ tf-lint: tflint-install
 	cd ../cdn/public_key_group && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../cert && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../ci_cd && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
-	cd ../ci_cd/apply_gate && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
-	cd ../ci_cd/apply_gate/tests && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../ci_cd/aws_account && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../ci_cd/build && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../ci_cd/build_image && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl

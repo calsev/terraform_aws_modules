@@ -169,9 +169,9 @@ locals {
       },
       module.code_build.data[k],
       {
-        # Apply before the first push. The staging manifest uses pinned inputs
-        # because ImageBuild can start again while ImageManifest is running.
-        build_stage_list = concat(module.apply_gate.data.stage_list, [
+        # The staging manifest uses pinned inputs because ImageBuild can start
+        # again while ImageManifest is running.
+        build_stage_list = [
           {
             action_map = {
               for arch in v.image_build_arch_list : title(arch) => {
@@ -205,7 +205,7 @@ locals {
             }
             name = "ImageManifest"
           },
-        ])
+        ]
         # The caller appends this after its deploy stages, if any.
         completion_stage_list = v.completion_enabled ? [
           {
