@@ -6,6 +6,17 @@
 
 * The minimum AWS provider version is 6.57.1. Secrets Manager secret outputs and VPC peering by VPC ID use attributes that older versions do not provide. If your lock file selects an older version, update your AWS provider constraint and run `terraform init -upgrade`.
 
+## 0.172.1
+
+### General
+
+* Update TFLint to 0.66.0, the AWS ruleset to 0.50.0, and the Terraform ruleset to 0.17.0.
+
+### Bugfix
+
+* Check the installed TFLint version even when its update notice names the pinned release. Use the TFLint configuration to select the same ruleset versions for CI installation and the dependency mirror.
+* Run standalone Terraform lint with the pinned TFLint on PATH and initialize its rulesets from the library configuration.
+
 ## 0.172.0
 
 ### General

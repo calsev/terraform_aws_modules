@@ -91,10 +91,14 @@ tf-fmt:
 
 tf-fmt-lint: tf-fmt git-lint
 
-tf-lint: tflint-install
-	$(LINT) --config=.tflint.hcl --init{% for app_dir, app_data in app_dirs.items() %}
+tf-lint: tflint-install{% for app_dir, app_data in app_dirs.items() %}
 	cd {{ app_data.path }} && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl --call-module-type=all{% if app_data.var_file %} --var-file {{ app_data.var_file }}.tfvars{% endif %}{% endfor %}{% for mod_dir in mod_dirs %}
 	cd {{ mod_dir }} && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl{% endfor %}
 
 tflint-install:
-	./script/install_tf_and_tflint.sh 2> /dev/null
+	@if ! $(LINT) --version 2>/dev/null | grep -qxF 'TFLint version $(TFLINT_VER)'; then \
+		echo "TFLint $(TFLINT_VER) is required on PATH." >&2; \
+		echo "Install it from https://github.com/terraform-linters/tflint/releases/tag/v$(TFLINT_VER)" >&2; \
+		exit 1; \
+	fi
+	$(LINT) --config=.tflint.hcl --init
