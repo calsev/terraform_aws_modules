@@ -9,6 +9,7 @@
 ### Bugfix
 
 * Check the installed TFLint version even when its update notice names the pinned release. Use the TFLint configuration to select the same ruleset versions for CI installation and the dependency mirror.
+* Run standalone Terraform lint with the pinned TFLint on PATH and initialize its rulesets from the library configuration.
 
 ## 0.172.0
 

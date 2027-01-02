@@ -92,7 +92,6 @@ tf-fmt:
 tf-fmt-lint: tf-fmt git-lint
 
 tf-lint: tflint-install
-	$(LINT) --config=.tflint.hcl --init
 	cd ../account && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../account/alternate_contact && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 	cd ../api_gateway && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
@@ -481,4 +480,9 @@ tf-lint: tflint-install
 	cd ../workspaces/workspace && $(LINT) --config=$(DEV_ROOT)/.tflint.hcl
 
 tflint-install:
-	./script/install_tf_and_tflint.sh 2> /dev/null
+	@if ! $(LINT) --version 2>/dev/null | grep -qxF 'TFLint version $(TFLINT_VER)'; then \
+		echo "TFLint $(TFLINT_VER) is required on PATH." >&2; \
+		echo "Install it from https://github.com/terraform-linters/tflint/releases/tag/v$(TFLINT_VER)" >&2; \
+		exit 1; \
+	fi
+	$(LINT) --config=.tflint.hcl --init
