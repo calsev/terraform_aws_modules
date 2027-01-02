@@ -78,18 +78,21 @@ variable "domain_error_response_map_default" {
 }
 
 variable "domain_logging_bucket_key_default" {
-  type    = string
-  default = null
+  type        = string
+  default     = null
+  description = "S3 bucket key for CloudFront standard logging v2. Before changing the bucket or prefix, prepare the bucket policy for the new path and list deliveries by the current destination ARN. Coordinate detaching any other deliveries first. The change can lose log lines. If AWS refuses the update, clear the remaining references and apply again."
 }
 
 variable "domain_logging_include_cookies_default" {
-  type    = bool
-  default = false
+  type        = bool
+  default     = false
+  description = "Include cookies in CloudFront standard logs when a logging bucket is set."
 }
 
 variable "domain_logging_object_prefix_default" {
-  type    = string
-  default = ""
+  type        = string
+  default     = ""
+  description = "Folder in the S3 destination for CloudFront standard logs. Empty uses AWSLogs/<account-id>/CloudFront/. Before changing the bucket or prefix, prepare the bucket policy for the new path and list deliveries by the current destination ARN. Coordinate detaching any other deliveries first. The change can lose log lines. If AWS refuses the update, clear the remaining references and apply again."
 }
 
 variable "domain_origin_dns_enabled_default" {

@@ -55,6 +55,9 @@ locals {
   create_alias_x_map = {
     for v in local.create_alias_1_list : v.k_dns => v
   }
+  create_log_map = {
+    for k, v in local.lx_map : k => v if v.logging_bucket_key != null
+  }
   l0_map = {
     for k, v in var.domain_map : k => v
   }
@@ -148,6 +151,42 @@ locals {
       ])
     }
   }
+  # The legacy W3C columns, in file order.
+  log_record_field_list = [
+    "date",
+    "time",
+    "x-edge-location",
+    "sc-bytes",
+    "c-ip",
+    "cs-method",
+    "cs(Host)",
+    "cs-uri-stem",
+    "sc-status",
+    "cs(Referer)",
+    "cs(User-Agent)",
+    "cs-uri-query",
+    "cs(Cookie)",
+    "x-edge-result-type",
+    "x-edge-request-id",
+    "x-host-header",
+    "cs-protocol",
+    "cs-bytes",
+    "time-taken",
+    "x-forwarded-for",
+    "ssl-protocol",
+    "ssl-cipher",
+    "x-edge-response-result-type",
+    "cs-protocol-version",
+    "fle-status",
+    "fle-encrypted-fields",
+    "c-port",
+    "time-to-first-byte",
+    "x-edge-detailed-result-type",
+    "sc-content-type",
+    "sc-content-len",
+    "sc-range-start",
+    "sc-range-end",
+  ]
   lx_map = {
     for k, v in var.domain_map : k => merge(local.l1_map[k], local.l2_map[k], local.l3_map[k])
   }

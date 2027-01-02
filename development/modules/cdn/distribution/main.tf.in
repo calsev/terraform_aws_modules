@@ -135,11 +135,11 @@ resource "aws_cloudfront_distribution" "this_distribution" {
   http_version    = each.value.http_version_max_supported
   is_ipv6_enabled = each.value.ipv6_enabled
   dynamic "logging_config" {
-    for_each = each.value.logging_bucket_name == null ? {} : { this = {} }
+    # Without a bucket, this keeps legacy logging off and turns cookies on for the v2 delivery.
+    # The provider drops a block with cookies off on read, so omit it then.
+    for_each = each.value.logging_bucket_key != null && each.value.logging_include_cookies ? { this = {} } : {}
     content {
-      bucket          = "${each.value.logging_bucket_name}.s3.amazonaws.com"
-      include_cookies = each.value.logging_include_cookies
-      prefix          = each.value.logging_object_prefix
+      include_cookies = true
     }
   }
   # ordered_cache_behavior # TODO
